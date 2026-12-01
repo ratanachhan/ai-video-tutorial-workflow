@@ -5,7 +5,7 @@
   "scripts": {
     "studio": "remotion studio src/index.ts",
     "typecheck": "tsc --noEmit",
-    "render:smoke": "remotion render src/index.ts Foundation output/smoke.mp4"
+    "render:smoke": "remotion render src/index.ts Foundation output/smoke.mp4 --is-production=false"
   },
   "dependencies": {
     "@remotion/cli": "4.0.548",

@@ -7,7 +7,8 @@ def digest(value):
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 def approval_matches(approval, artifact, kind):
-    return (kind in ("script", "preview")
+    return (isinstance(approval, dict)
+            and kind in ("script", "preview")
             and approval.get("kind") == kind
             and approval.get("decision") == "approved"
             and isinstance(approval.get("reviewer"), str)

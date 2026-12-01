@@ -36,6 +36,17 @@
       "pattern": "^[a-f0-9]{64}$"
     }
   },
+  "if": {
+    "properties": {
+      "status": {"const": "complete"}
+    },
+    "required": ["status"]
+  },
+  "then": {
+    "properties": {
+      "output_sha256": {"type": "string"}
+    }
+  },
   "required": [
     "stage",
     "status",

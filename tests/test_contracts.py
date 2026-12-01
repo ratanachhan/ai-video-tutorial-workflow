@@ -16,13 +16,27 @@ class Contracts(unittest.TestCase):
         self.assertFalse(approval_matches(approval, {"text":"Close settings"}, "script"))
         self.assertFalse(approval_matches(approval, artifact, "preview"))
 
+    def test_preview_approval_binds_preview_and_composition(self):
+        artifact = {"preview_sha256": "a" * 64, "composition_sha256": "b" * 64}
+        approval = {
+            "kind": "preview",
+            "decision": "approved",
+            "reviewer": "human",
+            "artifact_sha256": digest(artifact),
+        }
+        self.assertTrue(approval_matches(approval, artifact, "preview"))
+        for field in artifact:
+            with self.subTest(field=field):
+                self.assertFalse(approval_matches(approval, {**artifact, field: "c" * 64}, "preview"))
+        for invalid in (None, {}, {**approval, "reviewer": "  "}, {**approval, "decision": "rejected"}):
+            with self.subTest(approval=invalid):
+                self.assertFalse(approval_matches(invalid, artifact, "preview"))
+
     def test_stage_graph(self):
         stages = json.loads((ROOT / "config/stages.json").read_text())["stages"]
         self.assertEqual([s["id"] for s in stages], [f"V{i}" for i in range(10)])
-        seen = set()
-        for s in stages:
-            self.assertTrue(set(s["depends_on"]) <= seen)
-            seen.add(s["id"])
+        self.assertEqual([stage["depends_on"] for stage in stages],
+                         [[]] + [[f"V{i}"] for i in range(9)])
         self.assertEqual([s["id"] for s in stages if s["human_gate"]], ["V3","V8"])
 
     def test_safe_defaults(self):

@@ -4,7 +4,8 @@
   "additionalProperties": false,
   "properties": {
     "scene_id": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "text": {
       "type": "string",
