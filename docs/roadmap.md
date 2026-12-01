@@ -2,11 +2,11 @@
 P0: repository, skill, contracts, smoke composition and offline contract tests.
 P1: implemented local FFprobe inspection, FFmpeg visual change detection, bounded timestamped PNG extraction, and verified evidence caching. See the README for the CLI and artifact contracts.
 P2: implemented bounded Codex evidence preparation, semantic and narration draft validation, estimated timing, review documents, and a signed human approval gate.
-P3: authorized TTS and content-addressed caching.
+P3: implements signed narration and spending gates, deterministic offline and manual audio, bounded TTS adapters, and segment-level normalized audio caching. Live verification is separate.
 P4: measured audio duration and timeline constraints.
 P5: reusable Remotion components and captions.
 P6: preview, validation and digest-bound human approval.
 P7: resumable orchestration, dependency invalidation, budget enforcement and audit.
 P8: real 60-second tutorial with end-to-end evidence.
 
-P0 defines the approval gates for later production stages. P1 enforces up to 24 screenshots per pass and makes zero external provider calls. P2 applies the text-context budget and reports a model-call target. Codex performs interpretation through the repository skill, and a human verifies claims and signs the reviewed script. P3 starts with authorized TTS.
+P0 defines the approval gates for later production stages. P1 enforces up to 24 screenshots per pass and makes zero external provider calls. P2 applies the text-context budget and reports a model-call target. Codex performs interpretation through the repository skill, and a human verifies claims and signs the reviewed script. P3 measures segment duration. Exact timeline synchronization begins in P4.

@@ -1,0 +1,604 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "config": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "enum": [
+            "synthetic",
+            "manual",
+            "openai",
+            "elevenlabs"
+          ]
+        },
+        "model": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "voice": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "language": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$"
+        },
+        "speed": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.25,
+              "maximum": 4
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "guidance": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "dictionaries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "pronunciation_dictionary_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+              },
+              "version_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+              }
+            },
+            "required": [
+              "pronunciation_dictionary_id",
+              "version_id"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 3,
+          "minItems": 0
+        },
+        "provider_settings": {
+          "type": "object",
+          "properties": {
+            "stability": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "similarity_boost": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "style": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "use_speaker_boost": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "response_format": {
+          "oneOf": [
+            {
+              "enum": [
+                "wav",
+                "mp3",
+                "mp3_44100_128"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "output_format": {
+          "const": "wav_pcm_s16le_48000_mono"
+        },
+        "max_requests": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 48
+        },
+        "max_billable_text_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200000
+        },
+        "max_spend_microusd": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "max_price_per_request_microusd": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pricing_reference": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "network_timeout_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300
+        },
+        "subprocess_timeout_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600
+        },
+        "allow_paid_tts": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "provider",
+        "model",
+        "voice",
+        "language",
+        "speed",
+        "guidance",
+        "dictionaries",
+        "provider_settings",
+        "response_format",
+        "output_format",
+        "max_requests",
+        "max_billable_text_bytes",
+        "max_spend_microusd",
+        "max_price_per_request_microusd",
+        "pricing_reference",
+        "network_timeout_seconds",
+        "subprocess_timeout_seconds",
+        "allow_paid_tts"
+      ],
+      "additionalProperties": false
+    },
+    "stats": {
+      "type": "object",
+      "properties": {
+        "planned_requests": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "attempted_requests": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "reserved_requests": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "confirmed_responses": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "unknown_outcomes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "cached_segments": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "actual_cost_microusd": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "planned_requests",
+        "attempted_requests",
+        "reserved_requests",
+        "confirmed_responses",
+        "unknown_outcomes",
+        "cached_segments",
+        "actual_cost_microusd"
+      ],
+      "additionalProperties": false
+    },
+    "audio_file": {
+      "type": "object",
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 33554432
+        },
+        "duration_us": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300000000
+        },
+        "codec": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "sample_rate_hz": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 384000
+        },
+        "channels": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "container_format": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "decode_integrity": {
+          "const": "PASS"
+        }
+      },
+      "required": [
+        "sha256",
+        "size_bytes",
+        "duration_us",
+        "codec",
+        "sample_rate_hz",
+        "channels",
+        "container_format",
+        "decode_integrity"
+      ],
+      "additionalProperties": false
+    },
+    "plan": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "plan_scope_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "approval_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "script_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "fixture": {
+          "type": "boolean"
+        },
+        "config": {
+          "$ref": "#/$defs/config"
+        },
+        "totals": {
+          "$ref": "#/$defs/stats"
+        },
+        "billable_text_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "cost_upper_bound_microusd": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pricing_status": {
+          "enum": [
+            "not_applicable",
+            "unavailable",
+            "operator_supplied_upper_bound"
+          ]
+        },
+        "budget_issues": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "maxItems": 8,
+          "minItems": 0
+        },
+        "segments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+              },
+              "text_sha256": {
+                "type": "string",
+                "minLength": 64,
+                "maxLength": 64,
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "cache_key": {
+                "type": "string",
+                "minLength": 64,
+                "maxLength": 64,
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "start_us": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "end_us": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "status": {
+                "enum": [
+                  "cached",
+                  "planned",
+                  "response_saved",
+                  "unknown",
+                  "local"
+                ]
+              },
+              "billable_text_bytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              }
+            },
+            "required": [
+              "id",
+              "text_sha256",
+              "cache_key",
+              "start_us",
+              "end_us",
+              "status",
+              "billable_text_bytes"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 48,
+          "minItems": 1
+        }
+      },
+      "required": [
+        "version",
+        "plan_scope_sha256",
+        "approval_sha256",
+        "script_sha256",
+        "fixture",
+        "config",
+        "totals",
+        "billable_text_bytes",
+        "cost_upper_bound_microusd",
+        "pricing_status",
+        "budget_issues",
+        "segments"
+      ],
+      "additionalProperties": false
+    },
+    "audio": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "fixture": {
+          "type": "boolean"
+        },
+        "provider": {
+          "enum": [
+            "synthetic",
+            "manual",
+            "openai",
+            "elevenlabs"
+          ]
+        },
+        "approval_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "script_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "plan_scope_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "format": {
+          "const": "wav_pcm_s16le_48000_mono"
+        },
+        "totals": {
+          "$ref": "#/$defs/stats"
+        },
+        "segments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+              },
+              "cache_key": {
+                "type": "string",
+                "minLength": 64,
+                "maxLength": 64,
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "text_sha256": {
+                "type": "string",
+                "minLength": 64,
+                "maxLength": 64,
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "audio": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^cache/[a-f0-9]{64}/audio[.]wav$"
+              },
+              "source": {
+                "enum": [
+                  "cached",
+                  "imported",
+                  "synthetic",
+                  "generated",
+                  "recovered"
+                ]
+              },
+              "spoken_narration": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "start_us": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "end_us": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "available_duration_us": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "exceeds_window": {
+                "type": "boolean"
+              },
+              "metadata": {
+                "$ref": "#/$defs/audio_file"
+              }
+            },
+            "required": [
+              "id",
+              "cache_key",
+              "text_sha256",
+              "audio",
+              "source",
+              "spoken_narration",
+              "start_us",
+              "end_us",
+              "available_duration_us",
+              "exceeds_window",
+              "metadata"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 48,
+          "minItems": 1
+        }
+      },
+      "required": [
+        "version",
+        "fixture",
+        "provider",
+        "approval_sha256",
+        "script_sha256",
+        "plan_scope_sha256",
+        "format",
+        "totals",
+        "segments"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

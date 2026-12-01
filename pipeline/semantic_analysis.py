@@ -48,8 +48,13 @@ def json_bytes(value):
     return (json.dumps(value, sort_keys=True, ensure_ascii=True, indent=2, allow_nan=False) + "\n").encode()
 
 
+def p2_skill_bytes():
+    # Later-stage references are outside the semantic prompt contract.
+    return SKILL.read_bytes().partition(b"\n<!-- Later-stage guidance -->")[0]
+
+
 def text_budget(value, settings):
-    size = len(json_bytes(value)) + SKILL.stat().st_size
+    size = len(json_bytes(value)) + len(p2_skill_bytes())
     if size > settings["max_text_bytes"]:
         raise AnalysisError(f"Text context needs {size} bytes, above the configured limit")
     return size
@@ -121,7 +126,7 @@ def build_context(source, manifest_path, brief, settings):
     context = {
         "version": 1, "algorithm": ALGORITHM, "brief": brief, "settings": settings,
         "source_sha256": media["source_sha256"], "media_sha256": media_sha,
-        "evidence_manifest_sha256": manifest_sha, "skill_sha256": file_sha(SKILL),
+        "evidence_manifest_sha256": manifest_sha, "skill_sha256": hashlib.sha256(p2_skill_bytes()).hexdigest(),
         "contracts_sha256": digest({path.name: file_sha(path) for path in (
             SCHEMA, ROOT / "schemas/frame-manifest.schema.json",
             ROOT / "schemas/media.schema.json", ROOT / "schemas/approval.schema.json",
@@ -159,7 +164,7 @@ def build_context(source, manifest_path, brief, settings):
     while selected:
         context.update(frames=sorted(selected, key=lambda f: f["timestamp_us"]),
                        image_count=len(selected), image_bytes=image_bytes)
-        if len(json_bytes(context)) + SKILL.stat().st_size <= settings["max_text_bytes"]:
+        if len(json_bytes(context)) + len(p2_skill_bytes()) <= settings["max_text_bytes"]:
             return validate(context, "context")
         if "p2_text_byte_limit" not in context["limitations"]:
             context["limitations"].append("p2_text_byte_limit")
@@ -168,9 +173,9 @@ def build_context(source, manifest_path, brief, settings):
 
 
 @contextmanager
-def workspace(path, source, manifest):
+def workspace(path, source, manifest=None):
     path = path.resolve()
-    if source.resolve().is_relative_to(path) or path.is_relative_to(manifest.resolve().parent):
+    if source.resolve().is_relative_to(path) or (manifest and path.is_relative_to(manifest.resolve().parent)):
         raise AnalysisError("Use a separate P2 output directory outside the P1 generation and source")
     path.mkdir(parents=True, exist_ok=True, mode=0o700)
     fd = os.open(path / ".lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)

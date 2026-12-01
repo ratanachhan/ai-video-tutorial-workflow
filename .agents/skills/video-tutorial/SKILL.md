@@ -37,3 +37,8 @@ Run `narration-context` on the scenes draft. Use its compact projection for the 
 Use one bounded pass for scenes and one for narration, or fewer on a cache hit. The CLI accounts for stage input text and selected image count and bytes. Do not add unseen images or unrelated context. Log model provenance and actual usage when exposed, otherwise use null. The CLI does not invoke or meter the Codex runtime. Do not call an additional provider, automatically retry a metered pass, or send private evidence outside the authorized workflow. For timing or semantic revisions, use the flagged segment or scene IDs and work from existing drafts.
 
 Run `finalize` before requesting human review. Present the review with cited screenshots, estimated durations, timing conflicts and unresolved questions. Only the human reviewer may sign the approval challenge using their separately managed key and trust policy. Never generate an approval, key, signature or trust policy on the reviewer's behalf. Stop before TTS.
+
+<!-- Later-stage guidance -->
+## P3 voice production
+
+For V4, read [P3 voice production](references/voice-production.md). This section is separate from the P2 semantic prompt.

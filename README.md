@@ -114,3 +114,53 @@ p2 check-approval --allowed-signers "$trusted_allowed_signers"
 ```
 
 Use an allowed-signers entry with the reviewer's principal and public key. The CLI verifies signatures locally. The trust file and signing key must be managed independently of Codex. Test fixtures cannot receive production approval. Preparation of a different context and publication of a different review clear the active approval. P2 revalidates P1 freshness before reuse or approval. Publication stages immutable generations and atomically replaces the active `state.json`. Failed validation leaves the previous state intact. With the workspace idle, old unreferenced generations can be removed. P2 ends at the script gate.
+
+## P3 voice production
+
+P3 uses the P2 Python dependencies, local FFmpeg/FFprobe, and OpenSSH for signature verification. It packages independent narration segments as mono 48 kHz, signed 16-bit PCM WAV. Original audio is preserved alongside normalized entries. Resampling and channel mixing preserve playback speed. The CLI reports audio longer than its target window. Exact alignment belongs to P4.
+
+```sh
+voice() {
+  python3 -m pipeline.voice_production \
+    --source "$recording" --manifest "$p1_manifest" --p2-dir "$p2_output" \
+    --allowed-signers "$trusted_allowed_signers" \
+    --output-dir "$p3_output" --config "$voice_config" "$@"
+}
+voice plan
+voice generate --dry-run
+voice generate
+```
+
+Use separate private P2 and P3 output directories. Production mode revalidates the active P2 evidence and signed narration approval on each run. The default provider is `synthetic`, which creates deterministic tones with no spoken words. Offline verification can supply `--fixture-script` and `--fixture-approval` instead of production inputs. For the fixture approval, use the P0 approval fields with reviewer `offline-fixture` and the canonical digest of `{"scope":"p3-offline-fixture-only","script_sha256":"<exact fixture script file SHA-256>"}`. Fixture mode cannot use production providers.
+
+| Provider | Supported configuration |
+| --- | --- |
+| `synthetic` | Deterministic test tone. No provider credentials or requests. |
+| `manual` | Add `--imports imports.json` to the global command options. Map each segment ID to one local audio file. Relative locations resolve from the mapping file. The human operator verifies the imported words against the approved script. |
+| `openai` | Explicit Speech API model and stock voice, `wav` or `mp3` response format, optional speed and supported-model instructions in `guidance`. Language follows the approved input text. Uses `OPENAI_API_KEY`. See the [Speech API contract and deprecation notice](https://developers.openai.com/api/reference/resources/audio/subresources/speech/methods/create). |
+| `elevenlabs` | Explicit supported model and voice ID, ISO 639-1 language, `mp3_44100_128`, supported-model speed, structured `provider_settings` and optional versioned pronunciation `dictionaries`. Multilingual v2 infers language from text. Uses `ELEVENLABS_API_KEY`. See the [Create speech API contract](https://elevenlabs.io/docs/api-reference/text-to-speech/convert). |
+
+The [P3 schema](schemas/voice-production.schema.json) lists configuration fields and artifact contracts. Paid providers require explicit model, voice, and response format. Language defaults to the approved script language. The normalized format is fixed at `wav_pcm_s16le_48000_mono`. Network and subprocess timeouts default to 40 and 60 seconds. Audio files are capped at 32 MiB and 300 seconds. Use `validate-audio /path/to/segment.wav` for standalone inspection and decode validation.
+
+### Independent paid authorization
+
+Paid calls default to disabled. An operator must set `allow_paid_tts`, `max_requests`, `max_billable_text_bytes`, `max_spend_microusd`, `max_price_per_request_microusd` and `pricing_reference` for the reviewed provider plan. The text meter uses UTF-8 bytes of exact narration and any OpenAI guidance. It is a conservative local text limit, separate from provider billing units. USD amounts use integer millionths of a dollar. No tariff is assumed or fetched automatically. The signer must verify a contractual, all-inclusive per-request ceiling. If the provider/account cannot guarantee that ceiling, leave paid execution disabled. Report the signed ceiling as a bound, and actual cost as unknown unless independently verified.
+
+The human operator reviews the plan and signs its spending challenge separately from the P2 narration approval. Supply a human-managed allowed-signers file outside the P2 and P3 workspaces. Set `expires_epoch` to a UTC Unix time within the next 24 hours. Run these commands in the human operator's own terminal.
+
+```sh
+voice spend-challenge --reviewer "$spending_principal" --expires-epoch "$expires_epoch" > "$spend"
+ssh-keygen -Y sign -f "$spending_private_key" -n video-tutorial-tts-spend "$spend"
+voice generate --live --spend-signers "$spending_trust" \
+  --spend-record "$spend" --spend-signature "$spend.sig"
+```
+
+### Artifacts and recovery
+
+- `voice-plan.json` binds the active approval, exact segment text digests, windows, provider settings, cache status, planned requests, text quantity and spending checks. Planning and dry runs make zero provider requests.
+- `audio.json` contains segment IDs, timestamps, measured audio metadata, provenance and overlong flags. Audio paths resolve from `p3_output`. A synthetic result is always marked as non-spoken. Imported speech content is unverified by the CLI.
+- Segment cache keys include exact text, voice settings, pronunciation guidance, response and normalized formats, provider/model and contract versions. Once a revised script is approved, unchanged segments can reuse their audio. Cache files are checked against stored hashes.
+- The durable request ledger stores reservations, transport-start markers and saved or unknown results. Markers do not prove a provider received or billed a call. Confirmed responses are locally saved bodies; the audio manifest is published only after validation. Use `recover` with the same inputs to reuse a saved response or valid cached audio. Any newly required request still needs live authorization. Unknown outcomes block duplicate submission. Reconcile them with the provider before planning a replacement, and preserve the workspace and ledger when recovering.
+- A failed run leaves the previous active audio manifest available. Keep the output directory, original responses and logs private and outside version control.
+
+Run `python3 -m unittest discover -s tests` and `npm run typecheck` for offline regression checks. Offline tests use synthetic audio, manual fixtures and mocked transports.
