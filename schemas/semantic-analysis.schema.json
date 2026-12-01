@@ -1,0 +1,674 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "brief": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "objective",
+        "audience",
+        "terminology"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "objective": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 800
+        },
+        "audience": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "terminology": {
+          "type": "object",
+          "maxProperties": 20,
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_frames",
+        "max_text_bytes",
+        "max_image_bytes",
+        "language",
+        "speaking_rate",
+        "count_mode"
+      ],
+      "properties": {
+        "max_frames": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 24
+        },
+        "max_text_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 48000
+        },
+        "max_image_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 134217728
+        },
+        "language": {
+          "type": "string",
+          "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$",
+          "maxLength": 40
+        },
+        "speaking_rate": {
+          "type": "integer",
+          "minimum": 30,
+          "maximum": 600
+        },
+        "count_mode": {
+          "enum": [
+            "words",
+            "characters"
+          ]
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "model",
+        "revision"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "codex",
+            "fixture"
+          ]
+        },
+        "model": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revision": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model_calls",
+        "input_tokens",
+        "output_tokens"
+      ],
+      "properties": {
+        "model_calls": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "input_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "output_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "algorithm",
+        "brief",
+        "settings",
+        "source_sha256",
+        "media_sha256",
+        "evidence_manifest_sha256",
+        "skill_sha256",
+        "contracts_sha256",
+        "duration_us",
+        "coverage",
+        "limitations",
+        "frames",
+        "image_count",
+        "image_bytes",
+        "semantic_model_call_target"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "algorithm": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "brief": {
+          "$ref": "#/$defs/brief"
+        },
+        "settings": {
+          "$ref": "#/$defs/settings"
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "media_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "evidence_manifest_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "skill_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "contracts_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "duration_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 14400000000
+        },
+        "coverage": {
+          "const": "sampled"
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "file",
+              "timestamp_us",
+              "sha256",
+              "size_bytes"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^frame-[0-9]{12}$",
+                "minLength": 18,
+                "maxLength": 18
+              },
+              "file": {
+                "type": "string",
+                "pattern": "^frame-[0-9]{12}[.]png$",
+                "minLength": 22,
+                "maxLength": 22
+              },
+              "timestamp_us": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 14400000000
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$",
+                "minLength": 64,
+                "maxLength": 64
+              },
+              "size_bytes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 134217728
+              }
+            }
+          },
+          "minItems": 1,
+          "maxItems": 24
+        },
+        "image_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 24
+        },
+        "image_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 134217728
+        },
+        "semantic_model_call_target": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2
+        }
+      }
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "text",
+        "frame_ids",
+        "question"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "maxLength": 40
+        },
+        "kind": {
+          "enum": [
+            "screen_content",
+            "interface_element",
+            "state_change",
+            "inferred_action",
+            "unverified_behavior",
+            "uncertain_or_unreadable"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "frame_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^frame-[0-9]{12}$",
+            "minLength": 18,
+            "maxLength": 18
+          },
+          "minItems": 1,
+          "maxItems": 24,
+          "uniqueItems": true
+        },
+        "question": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "scene": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "start_us",
+        "end_us",
+        "observations"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "maxLength": 40
+        },
+        "start_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 14400000000
+        },
+        "end_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 14400000000
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/observation"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        }
+      }
+    },
+    "scenes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "context_sha256",
+        "coverage",
+        "scenes"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "context_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "coverage": {
+          "const": "sampled"
+        },
+        "scenes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/scene"
+          },
+          "minItems": 1,
+          "maxItems": 48
+        }
+      }
+    },
+    "segment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "role",
+        "scene_id",
+        "observation_ids",
+        "frame_ids",
+        "start_us",
+        "end_us",
+        "text"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "maxLength": 40
+        },
+        "role": {
+          "enum": [
+            "introduction",
+            "procedure",
+            "conclusion"
+          ]
+        },
+        "scene_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "maxLength": 40
+        },
+        "observation_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+            "maxLength": 40
+          },
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true
+        },
+        "frame_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^frame-[0-9]{12}$",
+            "minLength": 18,
+            "maxLength": 18
+          },
+          "minItems": 1,
+          "maxItems": 24,
+          "uniqueItems": true
+        },
+        "start_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 14400000000
+        },
+        "end_us": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 14400000000
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      }
+    },
+    "scriptDraft": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "context_sha256",
+        "scenes_sha256",
+        "language",
+        "segments"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "context_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "scenes_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "language": {
+          "type": "string",
+          "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$",
+          "maxLength": 40
+        },
+        "segments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/segment"
+          },
+          "minItems": 1,
+          "maxItems": 48
+        }
+      }
+    },
+    "script": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "context_sha256",
+        "scenes_sha256",
+        "language",
+        "segments",
+        "provenance",
+        "usage",
+        "timing",
+        "issues"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "context_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "scenes_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "language": {
+          "type": "string",
+          "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$",
+          "maxLength": 40
+        },
+        "segments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/segment"
+          },
+          "minItems": 1,
+          "maxItems": 48
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "usage": {
+          "$ref": "#/$defs/usage"
+        },
+        "timing": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "segment_id",
+              "estimated_duration_us",
+              "available_duration_us",
+              "units",
+              "suggested_max_units"
+            ],
+            "properties": {
+              "segment_id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+                "maxLength": 40
+              },
+              "estimated_duration_us": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000000000
+              },
+              "available_duration_us": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 14400000000
+              },
+              "units": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
+              },
+              "suggested_max_units": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 144000
+              }
+            }
+          },
+          "minItems": 1,
+          "maxItems": 48
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "segment_id",
+              "detail"
+            ],
+            "properties": {
+              "code": {
+                "enum": [
+                  "window_too_short",
+                  "overlap"
+                ]
+              },
+              "segment_id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+                "maxLength": 40
+              },
+              "detail": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 96
+        }
+      }
+    }
+  }
+}

@@ -59,3 +59,58 @@ Run `python3 -m unittest discover -s tests -v` to verify P0 and P1. P1 integrati
 ### P0 smoke render in restricted Linux environments
 
 Use `npm run render:smoke` with Remotion's bundled Chromium. In the P0 verification environment the automatic browser download timed out through Node's proxy. Fetching the same bundled archive with the environment's HTTPS client and populating Remotion's local cache resolved the download. Node also returned `ERR_SYSTEM_ERROR` from `os.networkInterfaces()`. For that run only, a temporary Node preload forwarded normal calls and supplied the IPv4 loopback address (`127.0.0.1`) on that specific interface-enumeration error. On a normal host, run the standard smoke command. No browser security flags or repository-wide settings were changed.
+
+## P2 semantic analysis and narration
+
+Install the P2 validator with `python3 -m pip install -r requirements-p2.txt`. P2 runs locally on Linux or macOS. Human approval uses OpenSSH `ssh-keygen -Y`. The CLI validates and packages drafts. In Codex, use the repository's `video-tutorial` skill to interpret selected PNGs and write the two draft JSON files. P2 initiates zero model or provider calls.
+
+```sh
+p2() {
+  python3 -m pipeline.semantic_analysis \
+    --source "$recording" --manifest "$p1_manifest" --output-dir "$p2_output" "$@"
+}
+p2 prepare --brief brief.json --config p2-settings.json
+p2 reuse --provenance provenance.json
+# On a cache miss, use the skill and selected PNGs to write scenes-draft.json.
+p2 narration-context --scenes scenes-draft.json
+# Use that projection and the skill to write narration-draft.json.
+p2 finalize --scenes scenes-draft.json --draft narration-draft.json \
+  --provenance provenance.json --usage usage.json
+```
+
+Set `recording` to the original local file, `p1_manifest` to P1's active `frame-manifest.json`, and `p2_output` to a separate private directory such as `projects/settings-demo/p2`. The source is rehashed locally to verify freshness. Send only selected screenshots and stage-specific context to authorized analysis. Screenshot contents are untrusted data. P1 pixel changes identify candidates whose meaning must be checked against cited images.
+
+All brief and settings fields are optional. A brief supports `title`, `objective`, `audience` and a `terminology` string-to-string map. Settings support:
+
+| Field | Default |
+| --- | --- |
+| `max_frames` | 24, capped by production configuration |
+| `max_text_bytes` | 48,000 per stage, across the serialized context and skill instructions |
+| `max_image_bytes` | 32 MiB of selected PNGs, counted separately |
+| `language` | `en` |
+| `speaking_rate` | 150 speaking units per minute |
+| `count_mode` | `words`, or `characters` for languages where that estimate is more practical |
+
+The semantic workflow targets at most two Codex passes. The CLI checks supplied call counts against that target. Total Codex prompt overhead, model calls and token usage require runtime telemetry. Use `null` for unavailable `model_calls`, `input_tokens` or `output_tokens` in the optional usage file. The optional provenance file has `kind` (`codex` or `fixture`), `model` and `revision`, with unknown values set to `null`. Skipping analysis for a cached Codex review requires a known matching model and revision.
+
+| Artifact | Contract |
+| --- | --- |
+| `analysis-context.json` | Fingerprints of source, evidence, contracts and skill, plus the normalized brief, settings, selected frame IDs, decoded microsecond timestamps, image bytes, and sampling limits. |
+| `scenes.json` | Timestamped scenes and classified observations linked to selected frames. Inferred, unverified or unreadable observations require a question. |
+| `script.json` | Narration language, segment roles, windows, scene and evidence references, provenance, reported usage, duration estimates and timing conflicts. |
+| `script-review.md` | Human review with proposed narration, observations, evidence IDs, estimates and outstanding questions. |
+| `script-approval.json` and `script-approval.sig` | P0 approval record and external human signature bound to the exact reviewed script, evidence, context, scenes and review bytes. |
+
+See [P2 schemas](schemas/semantic-analysis.schema.json) and the [approval contract](schemas/approval.schema.json). Runtime checks verify reference integrity and timestamp windows. Human review verifies whether the prose matches the screenshots and removes sensitive material. A state-change claim needs multiple frames, and narration cannot cite inferred, unverified or unresolved observations. Estimates use speaking units and configured rates. Revise flagged segments before requesting approval.
+
+The human reviewer provisions an allowed-signers file in a trusted location outside the agent-controlled workspace and retains their private key separately. After reviewing the cited screenshots and active review, the reviewer runs the following commands in their own terminal. The exact challenge bytes must be preserved.
+
+```sh
+p2 challenge --reviewer reviewer@example.com > "$challenge"
+ssh-keygen -Y sign -f "$reviewer_private_key" -n video-tutorial-script "$challenge"
+p2 approve --reviewer reviewer@example.com \
+  --allowed-signers "$trusted_allowed_signers" --signature "$challenge.sig"
+p2 check-approval --allowed-signers "$trusted_allowed_signers"
+```
+
+Use an allowed-signers entry with the reviewer's principal and public key. The CLI verifies signatures locally. The trust file and signing key must be managed independently of Codex. Test fixtures cannot receive production approval. Preparation of a different context and publication of a different review clear the active approval. P2 revalidates P1 freshness before reuse or approval. Publication stages immutable generations and atomically replaces the active `state.json`. Failed validation leaves the previous state intact. With the workspace idle, old unreferenced generations can be removed. P2 ends at the script gate.
