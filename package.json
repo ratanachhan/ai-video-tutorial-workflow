@@ -8,8 +8,8 @@
     "render:smoke": "remotion render src/index.ts Foundation output/smoke.mp4"
   },
   "dependencies": {
-    "@remotion/cli": "4.0.300",
-    "remotion": "4.0.300",
+    "@remotion/cli": "4.0.548",
+    "remotion": "4.0.548",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },
