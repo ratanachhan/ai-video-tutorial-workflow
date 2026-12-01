@@ -7,9 +7,55 @@ Requires Node.js 22+, npm, Python 3.10+, FFmpeg/FFprobe and Codex CLI.
 Run `npm ci`, then install the official agent skills with `npx --no-install remotion skills add` from this repository. The custom `video-tutorial` skill is included.
 Run `npm audit`, `npm run typecheck`, `python3 -m unittest discover -s tests`, and `npm run render:smoke` for the P0 checks. Use `npm run studio` to open the composition in Studio.
 
-The initial composition is a smoke-test canvas, not a production tutorial. P0 defines contracts; P1-P8 implement production. No paid calls are performed by this foundation.
+P0 defines production contracts and provides a local smoke-test composition. P1 prepares offline visual evidence for later analysis.
 
 ## Workflow
 Place private source media in public/projects/<id>/ and working artifacts in projects/<id>/; both are ignored by Git. Keep credentials in environment variables. Start Codex in the repository and request $video-tutorial. See docs/roadmap.md and config/stages.json.
 
 For an existing local scaffold, back up your work and clone this repository into a separate folder; do not force-push over it.
+
+## P1 local media analysis
+
+From the repository root, run this against an existing recording.
+
+```sh
+python3 -m pipeline.media_analysis --project settings-demo \
+  --source "public/projects/settings-demo/Screen recording.mp4" \
+  --output-dir projects
+```
+
+The CLI prints one JSON result with artifact paths, the cache decision and the sampling limits. It exits nonzero on failure. It requires local FFmpeg and FFprobe on `PATH` and uses no network services. Keep private recordings and evidence under ignored paths. The source must be outside the managed output project (`<output-dir>/<project>`), and the project identifier allows letters, digits, underscores and hyphens, starting with a letter or digit.
+
+Add `--config path/to/settings.json` to override settings. Valid cache reuse is the default (`--reuse-cache`) and `--force` generates fresh evidence. All fields below are optional.
+
+| Setting | Default | Accepted range |
+| --- | ---: | --- |
+| `max_frames` | 24 from `config/production.json` | Integer, 1–24 |
+| `scene_threshold` | 0.25 | 0–1, lower values are more sensitive |
+| `min_gap_seconds` | 0.75 | 0.001–60 between candidate targets |
+| `temporal_interval_seconds` | 15 | 0.25–3600 between potential fallback targets |
+| `timeout_seconds` | 180 | Integer, 1–1800 per tool invocation |
+
+### Artifacts
+
+| File | Contract |
+| --- | --- |
+| `media.json` | Source SHA-256 and size, duration in seconds, FFprobe container names, video codec, coded dimensions and rational frame rate. Audio has an availability flag and includes codec and Hz for the first audio stream when present. See [schema](schemas/media.schema.json). |
+| `frame-manifest.json` | Cache binding, sampled coverage, candidate cut timestamps, selected frame IDs, actual decoded timestamps, selection reasons, PNG paths, sizes, SHA-256 digests and limitations. See [schema](schemas/frame-manifest.schema.json). |
+| `frame-*.png` | Lossless screenshots named by decoded presentation timestamp. Paths are relative to the manifest directory. |
+| `<cache-key>.json` | Internal cache index that points to a complete evidence directory and records both JSON digests. |
+| `analysis-*.log` | Bounded local tool logs. They can contain private paths and should stay out of model context and Git. |
+
+Timestamps are integer microseconds on the normalized recording timeline. Frame selection uses the first available decoded frame at or after each target and merges targets that resolve to the same frame. The pipeline prioritizes beginning, middle and near-end targets as the budget permits, then spreads visual-change and temporal targets through available slots. It retains screenshots at native resolution where possible and scales down to fit 3840×2160. Scene scores measure pixel changes on downsized frames. Subtle UI changes can be missed, and motion can yield false positives. The manifest always reports sampled coverage and flags budget saturation, capped visual candidates, or targets that coincided, merged or were unavailable. Use the selected PNGs and relevant manifest entries as model context. Semantic action verification and `scenes.json` belong to P2.
+
+P1 accepts local MOV/MP4-family, Matroska/WebM, AVI and MPEG-TS recordings with a supported, timed video stream. Inputs are limited to four hours, 16 GiB and coded dimensions up to 8192 pixels per side. FFprobe validates metadata and FFmpeg decodes video locally with error checking. Audio metadata is inspected without decoding audio. Each tool invocation has a timeout and a 2 MiB cap per text stream. One evidence set has a 128 MiB screenshot limit, a 64 KiB cap per JSON file, and up to 1024 visual candidates. A failed limit or decoder check exits without publishing an incomplete evidence set.
+
+### Cache and recovery
+
+The cache key covers the source fingerprint and size, normalized settings, the algorithm version, and FFmpeg/FFprobe version and build output. P1 verifies cached artifact sizes and digests before reuse. Cache misses and `--force` runs build in a private staging directory. After the generation is complete, the pipeline atomically switches its cache index. A failed or interrupted run leaves prior indexed evidence available. Retry normally, or use `--force` to replace the active generation for the same key. Old evidence directories and local logs are retained. When no analysis or downstream reader is using the project, unreferenced evidence directories, abandoned `.work-*` directories and obsolete logs can be removed.
+
+Run `python3 -m unittest discover -s tests -v` to verify P0 and P1. P1 integration tests generate synthetic footage in temporary directories.
+
+### P0 smoke render in restricted Linux environments
+
+Use `npm run render:smoke` with Remotion's bundled Chromium. In the P0 verification environment the automatic browser download timed out through Node's proxy. Fetching the same bundled archive with the environment's HTTPS client and populating Remotion's local cache resolved the download. Node also returned `ERR_SYSTEM_ERROR` from `os.networkInterfaces()`. For that run only, a temporary Node preload forwarded normal calls and supplied the IPv4 loopback address (`127.0.0.1`) on that specific interface-enumeration error. On a normal host, run the standard smoke command. No browser security flags or repository-wide settings were changed.
