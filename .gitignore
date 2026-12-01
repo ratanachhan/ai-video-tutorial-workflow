@@ -1,0 +1,17 @@
+node_modules/
+dist/
+out/
+output/
+public/projects/
+projects/
+.cache/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+*.mp4
+*.mov
+*.wav
+*.mp3
+*.webm

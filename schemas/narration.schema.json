@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "scene_id": {
+      "type": "string"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "start_seconds": {
+      "type": "number",
+      "minimum": 0
+    },
+    "end_seconds": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    }
+  },
+  "required": [
+    "scene_id",
+    "text",
+    "start_seconds",
+    "end_seconds"
+  ]
+}

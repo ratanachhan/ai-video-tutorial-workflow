@@ -1,0 +1,21 @@
+{
+  "name": "ai-video-tutorial-workflow",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "render:smoke": "remotion render src/index.ts Foundation output/smoke.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.300",
+    "remotion": "4.0.300",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "typescript": "5.7.3",
+    "@types/react": "18.3.18",
+    "@types/react-dom": "18.3.5"
+  }
+}

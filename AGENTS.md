@@ -1,0 +1,11 @@
+# Agent instructions
+- Use the video-tutorial skill for production and official Remotion skills for composition.
+- Inspect current files and active project before changes; reuse components.
+- Preserve source media; never infer unobserved UI actions as facts.
+- Use deterministic scripts for media processing, timing, validation and rendering.
+- Read only stage inputs; sample frames under budget; store verbose logs locally.
+- Stop for explicit script approval before paid TTS and preview approval before final rendering. Bind approvals to exact reviewed artifact hashes; changes invalidate dependent approvals.
+- Never send confidential recordings to external services without authorization.
+- Never commit recordings, generated assets, credentials or project logs.
+- Run relevant tests; distinguish implemented, tested, blocked and not run.
+- P0 is foundation only; no provider calls or production completion claims.

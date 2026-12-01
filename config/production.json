@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "language": "en",
+  "max_analysis_frames": 24,
+  "max_model_calls": 2,
+  "max_prompt_bytes": 48000,
+  "allow_external_media": false,
+  "allow_paid_tts": false
+}

@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "stages": [
+    {
+      "id": "V0",
+      "depends_on": [],
+      "artifact": "media.json",
+      "human_gate": false
+    },
+    {
+      "id": "V1",
+      "depends_on": [
+        "V0"
+      ],
+      "artifact": "scenes.json",
+      "human_gate": false
+    },
+    {
+      "id": "V2",
+      "depends_on": [
+        "V1"
+      ],
+      "artifact": "script.json",
+      "human_gate": false
+    },
+    {
+      "id": "V3",
+      "depends_on": [
+        "V2"
+      ],
+      "artifact": "script-approval.json",
+      "human_gate": true
+    },
+    {
+      "id": "V4",
+      "depends_on": [
+        "V3"
+      ],
+      "artifact": "audio.json",
+      "human_gate": false
+    },
+    {
+      "id": "V5",
+      "depends_on": [
+        "V4"
+      ],
+      "artifact": "timeline.json",
+      "human_gate": false
+    },
+    {
+      "id": "V6",
+      "depends_on": [
+        "V5"
+      ],
+      "artifact": "composition.json",
+      "human_gate": false
+    },
+    {
+      "id": "V7",
+      "depends_on": [
+        "V6"
+      ],
+      "artifact": "preview.json",
+      "human_gate": false
+    },
+    {
+      "id": "V8",
+      "depends_on": [
+        "V7"
+      ],
+      "artifact": "preview-approval.json",
+      "human_gate": true
+    },
+    {
+      "id": "V9",
+      "depends_on": [
+        "V8"
+      ],
+      "artifact": "final.json",
+      "human_gate": false
+    }
+  ]
+}

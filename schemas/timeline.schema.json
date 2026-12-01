@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "scene_id": {
+      "type": "string"
+    },
+    "start_frame": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "duration_frames": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "audio_path": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "scene_id",
+    "start_frame",
+    "duration_frames",
+    "audio_path"
+  ]
+}

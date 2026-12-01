@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "start_seconds": {
+      "type": "number",
+      "minimum": 0
+    },
+    "end_seconds": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "observed_action": {
+      "type": "string"
+    },
+    "review_required": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id",
+    "start_seconds",
+    "end_seconds",
+    "observed_action",
+    "review_required"
+  ]
+}
