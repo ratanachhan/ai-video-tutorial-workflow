@@ -1,9 +1,11 @@
 # AI Video Tutorial Workflow
 
-Local-first Codex + Remotion production of narrated software demonstrations.
+Local-first agent + Remotion production of narrated software demonstrations, including browser-based GPT Worker sessions.
+
+**Daily production:** Give your worker the repository URL once and ask it to follow [AGENTS.md](AGENTS.md) and the [browser-worker operating guide](docs/browser-worker.md). Use short commands such as “Continue”, “Show status”, or “Review narration”; the existing P7 orchestrator determines the next valid stage. No repeated engineering prompts are required.
 
 ## Setup
-Requires Node.js 22+, npm, Python 3.10+, FFmpeg/FFprobe and Codex CLI.
+Requires Node.js 22+, npm, Python 3.10+, FFmpeg/FFprobe and an agent with a suitable execution environment. Codex CLI is optional when using a browser worker with equivalent local tooling.
 Run `npm ci`, then install the official agent skills with `npx --no-install remotion skills add` from this repository. The custom `video-tutorial` skill is included.
 Run `npm audit`, `npm run typecheck`, `python3 -m unittest discover -s tests`, and `npm run render:smoke` for the P0 checks. Use `npm run studio` to open the composition in Studio.
 
@@ -12,7 +14,7 @@ The npm override pins `ws@8.23.1` only beneath `@remotion/renderer@4.0.548` to a
 P0 defines production contracts and provides a local smoke-test composition. P1 prepares offline visual evidence for later analysis.
 
 ## Workflow
-Place private source media in public/projects/<id>/ and working artifacts in projects/<id>/; both are ignored by Git. Keep credentials in environment variables. Start Codex in the repository and request $video-tutorial. See docs/roadmap.md and config/stages.json.
+Place private source media in public/projects/<id>/ and working artifacts in projects/<id>/; both are ignored by Git. Keep credentials in environment variables. Start Codex in the repository and request $video-tutorial, or ask a browser worker to read AGENTS.md and the video-tutorial skill. See docs/roadmap.md and config/stages.json.
 
 For an existing local scaffold, back up your work and clone this repository into a separate folder; do not force-push over it.
 

@@ -76,3 +76,7 @@ evidence procedure above. For branding and preview decisions follow the P5 and P
 Record user instructions, agent proposals, and open questions separately. Treat an approval
 to render as independent of all proposals and spending decisions. Export a private portable
 checkpoint before temporary worker storage expires. The README documents commands and gates.
+
+## Browser-worker daily operation
+
+Follow [the browser-worker operating guide](../../../docs/browser-worker.md) from the repository root (the guide is at `docs/browser-worker.md`). This is an operational entry point, not a new semantic analysis procedure. Read it on initial project activation and use the short-command mapping. Inspect or restore private project state, run orchestrator status, then advance eligible stages until an independent decision or blocker. Export complete private checkpoints and accessible artifacts at handoffs. Do not request repeated engineering prompts or paste-back reports. Do not assume a chat reply is a cryptographic signature, that private signer trust is present, that paid TTS is available through P7, or that browser storage persists. Keep the P2 semantic prompt contract above the later-stage marker unchanged unless intentionally invalidating and revalidating dependent artifacts.
