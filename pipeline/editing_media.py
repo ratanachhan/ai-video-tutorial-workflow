@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from fractions import Fraction
 from pathlib import Path
 
@@ -69,17 +69,19 @@ def presentation_frames(timeline, log):
     if not ticks or ticks[0] != source["start_pts"] or any(a >= b for a, b in zip(ticks, ticks[1:])):
         raise AnalysisError("Source presentation timestamps must begin at the validated origin and strictly increase")
     unit = Fraction(source["time_base"])
-    if (ticks[-1] - ticks[0]) * unit >= Fraction(source["duration_seconds"]):
+    if (ticks[-1] - ticks[0]) * unit > Fraction(source["duration_seconds"]):
         raise AnalysisError("A source frame falls outside the validated video duration")
     return ticks, unit
 
 
 def frame_selection(timeline, ticks, unit):
     start = ticks[0]
+    # MP4 can expose a frame exactly at the exclusive end. Count it in decoding but never select it.
+    end = bisect_left(ticks, start + Fraction(timeline["source"]["duration_seconds"]) / unit)
     for time, hold in source_times(timeline, keyframes=True):
-        index = bisect_right(ticks, time / unit + start) - 1
+        index = bisect_right(ticks, time / unit + start, hi=end) - 1
         if hold:
-            candidates = [n for n in (index, index + 1) if 0 <= n < len(ticks)]
+            candidates = [n for n in (index, index + 1) if 0 <= n < end]
             index = min(candidates, key=lambda n: abs((ticks[n] - start) * unit - time))
             if abs((ticks[index] - start) * unit - time) > Fraction(1, US):
                 raise AnalysisError("Approved hold does not match a decoded source frame")
@@ -154,7 +156,9 @@ def stage_frames(folder, index, timeline, log):
     source_size = None
     total_bytes = 0
     with subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=log) as process:
-        timer = threading.Timer(timeline["config"]["timeout_seconds"], process.kill)
+        # Full-frame PNG staging scales with the decoded recording, independently of P4 probe timeouts.
+        timeout = max(timeline["config"]["timeout_seconds"], min(7200, math.ceil(len(ticks) / 10)))
+        timer = threading.Timer(timeout, process.kill)
         timer.start()
         try:
             for number in range(len(ticks)):

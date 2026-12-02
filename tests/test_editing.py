@@ -28,7 +28,7 @@ class EditingClockTests(unittest.TestCase):
              "evidence": {"hold_frame_seconds": "333333/500000"}},
         ]
         video, total = video_track(Fraction(1), edits, fps)
-        timeline = {"video": video, "config": {"fps": fps}}
+        timeline = {"video": video, "config": {"fps": fps}, "source": {"duration_seconds": "1"}}
         times = list(editing_media.source_times(timeline))
         self.assertEqual((times[7], times[12]), (Fraction(2, 7), Fraction(13, 28)))
         self.assertEqual(total, 27)
@@ -38,6 +38,28 @@ class EditingClockTests(unittest.TestCase):
         picked = list(editing_media.frame_selection(timeline, ticks, unit))
         self.assertEqual(picked[19:21], [(3, Fraction(2, 3))] * 2)
         self.assertEqual(picked[7], (1, Fraction(1, 6)))
+
+    def test_exclusive_end_frame_is_decoded_but_cannot_be_selected(self):
+        source = {"path": "test.mp4", "stream_index": 0, "start_pts": 100,
+                  "time_base": "1/100", "duration_seconds": "1"}
+        video, _ = video_track(Fraction(1), [], 2)
+        timeline = {"source": source, "video": video, "config": {"fps": 2, "timeout_seconds": 5}}
+
+        def probe(ticks):
+            def run(_command, *, stdout, **_kwargs):
+                stdout.write("".join(f"{tick}\n" for tick in ticks).encode())
+            return patch.object(editing_media.subprocess, "run", side_effect=run)
+
+        with probe([100, 160, 200]):
+            ticks, unit = editing_media.presentation_frames(timeline, None)
+            self.assertEqual(ticks, [100, 160, 200])
+            self.assertEqual(list(editing_media.frame_selection(timeline, ticks, unit)), [(0, Fraction(0))] * 2)
+        with probe([100, 160, 201]), self.assertRaisesRegex(p1.AnalysisError, "outside the validated"):
+            editing_media.presentation_frames(timeline, None)
+        timeline["video"] = [{"kind": "hold", "frames": [0, 1],
+                              "evidence": {"hold_frame_seconds": "1"}}]
+        with self.assertRaisesRegex(p1.AnalysisError, "Approved hold"):
+            list(editing_media.frame_selection(timeline, ticks, unit))
 
     def test_approved_segment_captions_use_p4_frames_and_intro_offset(self):
         timeline = {"fixture": False, "approval": None, "bindings": {}, "duration_frames": 72,
