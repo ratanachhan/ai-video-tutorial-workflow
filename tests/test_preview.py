@@ -173,7 +173,7 @@ class PreviewTrial(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("P6_SMOKE") == "1", "Run with P6_SMOKE=1 for the full preview trial")
     def test_synthetic_preview_technical_qa_approval_and_recovery(self):
         self.prepare()
-        self.edits = self.material_edits()
+        self.edits = self.material_edits(bookends=True)
         active_p5 = Path(self.run_editing("publish", self.edits)["generation"])
         self.target = self.root / "p6"
         self.settings = self.root / "p6-settings.json"
@@ -186,7 +186,7 @@ class PreviewTrial(unittest.TestCase):
         self.assertEqual(result["status"], "PASS")
         folder = Path(result["generation"])
         manifest = p6.read(folder / "review-frames.json")
-        self.assertEqual((result["frames"], result["fps"], result["review_frames"]), (224, 24, 4))
+        self.assertEqual((result["frames"], result["fps"], result["review_frames"]), (265, 24, 4))
         self.assertEqual((result["width"], result["height"]), (240, 180))
         self.assertGreater(result["omitted"], 0)
         self.assertEqual(manifest["candidate_count"], result["review_frames"] + result["omitted"])
@@ -194,7 +194,8 @@ class PreviewTrial(unittest.TestCase):
         report = p6.read(folder / "quality-report.json")
         status = {row["id"]: row["status"] for row in report["findings"]}
         for name in ("presentation_timestamps", "frame_count", "audio_decode", "narration_0",
-                     "narration_1", "narration_2", "hold_0", "source_frame_mapping", "decoded_source_samples", "source_sha256"):
+                     "narration_1", "narration_2", "hold_0", "source_frame_mapping", "decoded_source_samples", "source_sha256",
+                     "bookend_audio_intro", "bookend_audio_outro"):
             self.assertEqual(status[name], "PASS")
         self.assertTrue(self.call("verify")["cache_hit"])
         self.assertTrue(self.call("recover")["cache_hit"])

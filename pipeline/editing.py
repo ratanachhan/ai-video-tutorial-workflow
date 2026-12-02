@@ -35,11 +35,23 @@ def review(plan, branding, captions, status):
              f"Plan digest: `{digest(plan)}`", "",
              "Offline fixture with synthetic test tones and no spoken narration." if plan["fixture"]
              else "Production inputs have been validated. Preview and final-render approvals are downstream.",
-             "The complete mapped source video is retained. Source audio, music and sound effects are excluded.",
+             "The complete mapped demonstration is retained with approved narration. Demonstration source audio, music and sound effects are excluded.",
              f"Intro: {branding['intro_frames']} frames. Outro: {branding['outro_frames']} frames.",
              "Review branding.json and captions.json alongside editing-plan.json before signing.",
              f"Captions: {len(captions['segments'])} approved segments in a reserved {captions['position']} band.",
-             "", "## Proposed effects", ""]
+             "", "## Assembly", ""]
+    intro = branding["intro_frames"]
+    end = plan["output"]["duration_frames"] - branding["outro_frames"]
+    for slot, start, stop in (("intro", 0, intro), ("demonstration", intro, end),
+                              ("outro", end, plan["output"]["duration_frames"])):
+        if start == stop:
+            continue
+        clip = plan["bookends"].get(slot)
+        audio = (f"original audio from `{clip['asset']}` (SHA-256 `{clip['sha256']}`)" if clip
+                 else "approved narration and intentional silence" if slot == "demonstration" else "silent title card")
+        lines.append(f"- {slot.capitalize()} frames [{start}, {stop}) at {plan['output']['fps']} fps, {audio}.")
+    lines += ["", "## Proposed effects", "",
+              "Effect ranges are relative to the demonstration. Add the introduction length for complete-composition frames.", ""]
     for effect in plan["effects"]:
         proof = effect.get("evidence", {})
         citation = ", ".join(proof.get(key, "") for key in ("scene_id", "observation_id", "frame_id"))
@@ -86,14 +98,14 @@ def composition(plan, branding, captions, timeline, proof, source_size, index_sh
                  for i, row in enumerate(timeline["narration"])]
     silence = [[start + intro, stop + intro] for start, stop in timeline["silence"]]
     end = intro + timeline["duration_frames"]
-    if intro:
+    if intro and "intro" not in plan["bookends"]:
         silence.insert(0, [0, intro])
-    if branding["outro_frames"]:
+    if branding["outro_frames"] and "outro" not in plan["bookends"]:
         silence.append([end, plan["output"]["duration_frames"]])
     return {"version": 1, **plan["output"], "fixture": plan["fixture"], "content_start": intro,
             "content_frames": timeline["duration_frames"], "source_duration": timeline["source"]["duration_seconds"],
             "source_size": source_size, "source_audio": plan["source_audio"], "narration": narration, "silence": silence,
-            "effects": plan["effects"], "branding": branding, "captions": captions,
+            "effects": plan["effects"], "branding": branding, "bookends": plan["bookends"], "captions": captions,
             "editing_plan_sha256": digest(plan), "timeline_sha256": plan["timeline_sha256"],
             "assets_sha256": index_sha, "editing_approval": proof}
 
@@ -208,8 +220,18 @@ def run_locked(args, timing, log):
             bindings["evidence_sha256"], bindings["script_sha256"]):
         raise AnalysisError("P1 or P2 changed during composition planning")
     scenes = {row["id"]: row for row in read_json(review_dir / "scenes.json")["scenes"]}
+    config = decisions.validate(read_json(args.config), "input") if args.config else {}
+    bookends = {}
+    for slot, name in config.get("bookends", {}).items():
+        parent = args.config.resolve().parent
+        clip = assets.local_file(parent / name, parent)
+        if any(clip.is_relative_to(stage) for stage in (args.output_dir, args.p4_dir, args.p3_dir, args.p2_dir)):
+            raise AnalysisError("Place bookend assets in an independent configuration directory")
+        bookends[slot] = (clip, assets.inspect_bookend(clip, timeline["config"]["fps"],
+                                                      timeline["config"]["timeout_seconds"], log))
     plan, branding, captions, logo = decisions.build(timeline, p2.file_sha(path), script, scenes, manifest,
-                                                     args.config, implementation_digest())
+                                                     args.config, implementation_digest(),
+                                                     bookends={slot: clip for slot, (_, clip) in bookends.items()}, raw=config)
     if logo and any(logo[0].resolve().is_relative_to(stage) for stage in (args.output_dir, args.p4_dir, args.p3_dir, args.p2_dir)):
         raise AnalysisError("Place branding assets in an independent configuration directory")
     state = p2.state(root)
@@ -237,7 +259,7 @@ def run_locked(args, timing, log):
         raise AnalysisError("No matching validated composition or one of its assets was modified")
     with tempfile.TemporaryDirectory(prefix=".assets-", dir=root) as path:
         staged = Path(path)
-        size, checksum = assets.stage_assets(staged, timeline, logo, log)
+        size, checksum = assets.stage_assets(staged, timeline, logo, log, bookends)
         document = build(size, checksum)
         assets.verify_assets(staged, document)
         if media.file_hash(args.source, media.MAX_SOURCE_BYTES)[0] != bindings["source_sha256"]:

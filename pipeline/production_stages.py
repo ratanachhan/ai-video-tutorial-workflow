@@ -21,7 +21,7 @@ INPUTS = {
     "V0": ("source",), "V1": ("evidence.json",), "V2": ("semantic.json", "scenes.json", "draft.json", "usage.json"),
     "V3": ("narration.sig",), "V4": ("voice.json", "imports.json"),
     "V5": ("timeline.json", "timing-record.json", "timing.sig"),
-    "V6": ("editing.json", "logo.png", "editing-record.json", "editing.sig"),
+    "V6": ("editing.json", "logo.png", "intro.mp4", "outro.mp4", "editing-record.json", "editing.sig"),
     "V7": ("preview.json",), "V8": ("feedback.json", "preview-record.json", "preview.sig"), "V9": ("final.json",),
 }
 IMPLEMENTATIONS = {

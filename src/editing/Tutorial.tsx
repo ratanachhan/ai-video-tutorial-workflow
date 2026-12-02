@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, Audio, Img, Sequence, staticFile, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, staticFile, useCurrentFrame} from 'remotion';
 import {camera, clamp, contains, envelope, fit, intersection, project, regions, wrapCaption} from './geometry';
 import type {Box, Branding, Card, Caption, Effect, TutorialProps} from './types';
 
@@ -104,6 +104,16 @@ export const Tutorial: React.FC<TutorialProps> = (props) => {
   const frame = useCurrentFrame();
   const {branding, captions, content_start, content_frames, width, height} = props;
   const local = frame - content_start;
+  const slot = local < 0 ? 'intro' : local >= content_frames ? 'outro' : undefined;
+  const bookend = slot && props.bookends?.[slot];
+  if (bookend) {
+    const start = slot === 'intro' ? 0 : content_start + content_frames;
+    return <AbsoluteFill style={{backgroundColor: branding.background}}>
+      <Sequence from={start} durationInFrames={bookend.duration_frames}>
+        <OffthreadVideo src={staticFile(bookend.asset)} style={{width: '100%', height: '100%', objectFit: 'contain'}} />
+      </Sequence>
+    </AbsoluteFill>;
+  }
   if (local < 0 && branding.intro) return <TitleCard card={branding.intro} brand={branding} width={width} height={height} fixture={props.fixture} />;
   if (local >= content_frames && branding.outro) return <TitleCard card={branding.outro} brand={branding} width={width} height={height} fixture={props.fixture} />;
   const areas = regions(props);

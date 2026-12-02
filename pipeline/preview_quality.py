@@ -185,13 +185,35 @@ def audio_stats(stream, begin, end):
     return peak, round(math.sqrt(squared / count), 2) if count else 0
 
 
-def audio_qa(rows, path, stream, plan, comp, policy, video_duration, log):
+def bookend_audio_qa(rows, data, assets, comp, fps, rate, channels, guard, timeout, log):
+    for slot, clip in comp.get("bookends", {}).items():
+        frame = 0 if slot == "intro" else comp["content_start"] + comp["content_frames"]
+        start = round(Fraction(frame * rate, fps))
+        duration = round(Fraction(clip["audio_seconds"]) * rate)
+        edge = min(guard, max(0, (duration - 1) // 4))
+        with tempfile.TemporaryFile() as original:
+            stream_output(["ffmpeg", "-nostdin", "-v", "error", "-xerror", *LOCAL_MP4, "-i",
+                           str(assets / clip["asset"]), "-map", "0:a:0", "-vn",
+                           "-f", "s16le", "-ac", str(channels), "-ar", str(rate), "-"],
+                          timeout, log, original, (duration + rate) * 4)
+            _, expected = audio_stats(original, edge, duration - edge)
+        _, actual = audio_stats(data, start + edge, start + duration - edge)
+        # AAC re-encoding may slightly alter levels. Missing or substantially altered audio blocks approval.
+        tolerance = max(2, expected * .1)
+        check(rows, f"bookend_audio_{slot}", abs(expected - actual) <= tolerance,
+              {"source_rms": expected, "tolerance": round(tolerance, 2)}, {"rendered_rms": actual},
+              "Compare the supplied clip audio against its complete-composition window.",
+              stage="P5", frames=[frame, frame + clip["duration_frames"]])
+
+
+def audio_qa(rows, path, stream, plan, comp, policy, video_duration, log, assets=None):
     fps, rate, channels = plan["fps"], policy["sample_rate"], policy["channels"]
     length = round(Fraction(plan["frames"] * rate, fps))
     timeout = plan["config"]["timeout_seconds"]
     if stream is None:
-        check(rows, "audio_stream", not comp["narration"], bool(comp["narration"]), False,
-              "Render the approved narration audio.")
+        required = bool(comp["narration"] or comp.get("bookends"))
+        check(rows, "audio_stream", not required, required, False,
+              "Render the approved narration and original bookend audio.")
         return
     actual_format = [stream.get("codec_name"), stream.get("sample_rate"), stream.get("channels")]
     check(rows, "audio_format", actual_format == ["aac", str(rate), channels], ["aac", str(rate), channels],
@@ -210,6 +232,7 @@ def audio_qa(rows, path, stream, plan, comp, policy, video_duration, log):
         start_pts = stream.get("start_pts")
         check(rows, "audio_origin", start_pts == 0, 0, start_pts, "Align the audio origin with video frame zero.")
         guard = rate * policy["audio_boundary_guard_ms"] // 1000
+        bookend_audio_qa(rows, data, assets or path.parent, comp, fps, rate, channels, guard, timeout, log)
         silence_windows = [[round(Fraction(a * rate, fps)), round(Fraction(b * rate, fps)), [a, b]]
                            for a, b in comp["silence"]]
         for i, clip in enumerate(comp["narration"]):
@@ -329,7 +352,7 @@ def analyze(path, plan, comp, timeline, generation, source, policy, log):
               str(Fraction(plan["frames"], plan["fps"])), str(container_duration), "Render the complete planned duration.")
         if valid:
             duration = video_qa(rows, path, video[0], plan, comp, timeline, policy, log)
-            audio_qa(rows, path, audio[0] if audio else None, plan, comp, policy, duration, log)
+            audio_qa(rows, path, audio[0] if audio else None, plan, comp, policy, duration, log, generation / "assets")
             if not any(row["blocks_approval"] for row in rows):
                 decoded_mapping(rows, path, generation, plan, comp, timeline, policy, log)
     except (AnalysisError, KeyError, ValueError, ZeroDivisionError, OSError) as exc:

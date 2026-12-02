@@ -7,7 +7,7 @@ from jsonschema import Draft202012Validator
 from pipeline import media_analysis as media
 from pipeline.contracts import digest
 from pipeline.media_analysis import AnalysisError, read_json
-from pipeline.editing_media import MAX_PNG_BYTES, dimensions, local_file, source_times
+from pipeline.editing_media import MAX_FRAMES, MAX_PNG_BYTES, dimensions, local_file, source_times
 
 SCHEMA = media.ROOT / "schemas/editing.schema.json"
 NEUTRAL = {"background": "#121826", "foreground": "#FFFFFF", "accent": "#67E8F9", "intro": None, "outro": None}
@@ -43,8 +43,9 @@ def contrast(left, right):
     return (b + .05) / (a + .05)
 
 
-def settings(path):
-    raw = read_json(path) if path else {}
+def settings(path, raw=None):
+    if raw is None:
+        raw = read_json(path) if path else {}
     finite(raw)
     validate(raw, "input")
     brand_input = raw.get("branding", {})
@@ -129,13 +130,20 @@ def targets(effects, timeline, scenes, manifest):
     return sorted(effects, key=lambda row: (row["layer"], row["id"]))
 
 
-def build(timeline, timeline_sha, script, scenes, manifest, config, implementation):
-    effects, brand, style, logo = settings(config)
+def build(timeline, timeline_sha, script, scenes, manifest, config, implementation, bookends=None, raw=None):
+    effects, brand, style, logo = settings(config, raw)
     effects = targets(effects, timeline, scenes, manifest)
+    bookends = bookends or {}
     fps = timeline["config"]["fps"]
     if any(card and card["frames"] > 30 * fps for card in (brand["intro"], brand["outro"])):
         raise AnalysisError("Intro and outro cards must be at most 30 seconds each")
-    intro, outro = (brand[name]["frames"] if brand[name] else 0 for name in ("intro", "outro"))
+    if any(brand[slot] for slot in bookends):
+        raise AnalysisError("Choose either a clip or a title card for each end of the composition")
+    lengths = {slot: brand[slot]["frames"] if brand[slot] else 0 for slot in ("intro", "outro")}
+    lengths.update({slot: clip["duration_frames"] for slot, clip in bookends.items()})
+    intro, outro = lengths["intro"], lengths["outro"]
+    if intro + timeline["duration_frames"] + outro > MAX_FRAMES:
+        raise AnalysisError("Complete composition exceeds the P5 frame count limit")
     width, height = (timeline["config"][key] for key in ("width", "height"))
     # Even dimensions are required by the existing H.264 export toolchain.
     if min(width, height) < 144 or width % 2 or height % 2:
@@ -151,9 +159,9 @@ def build(timeline, timeline_sha, script, scenes, manifest, config, implementati
                     "time_basis": "output_frames_exclusive_end", "layout": "reserved_band"}
     plan = {"version": 1, "fixture": timeline["fixture"], "timeline_sha256": timeline_sha,
             "bindings": timeline["bindings"], "timing_approval": timeline["approval"], "implementation_sha256": implementation,
-            "effects": effects, "branding_sha256": digest(branding), "captions_sha256": digest(caption_plan),
+            "effects": effects, "bookends": bookends, "branding_sha256": digest(branding), "captions_sha256": digest(caption_plan),
             "source_audio": "excluded", "music": False, "sound_effects": False,
-            "approval_required": bool(effects or brand != {**NEUTRAL, "logo_sha256": None}
+            "approval_required": bool(bookends or effects or brand != {**NEUTRAL, "logo_sha256": None}
                                       or style != {"position": "bottom", "band": .23}),
             "output": {"width": width, "height": height, "fps": fps,
                        "duration_frames": intro + timeline["duration_frames"] + outro}}

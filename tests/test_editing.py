@@ -56,6 +56,7 @@ class EditingClockTests(unittest.TestCase):
     def test_edit_schema_and_untrusted_paths(self):
         Draft202012Validator.check_schema(p1.read_json(editing_plan.SCHEMA))
         for settings in ({"branding": {"logo": "../private.png"}}, {"source_audio": "mix"},
+                         {"bookends": {"intro": "../private.mp4"}},
                          {"effects": [{"type": "exec"}]}, {"captions": {"band": float("nan")}}):
             with self.assertRaises(p1.AnalysisError):
                 editing_plan.finite(settings)
@@ -90,19 +91,30 @@ class EditingStageTests(unittest.TestCase):
                 *(timing.get(value, value) for value in self.timing), *extra, action, *sub]
         return p5.execute(p5.parser().parse_args(args))
 
-    def material_edits(self):
+    def material_edits(self, bookends=False):
         _, current = p2.current_context(self.p2, self.source, self.manifest)
         screenshot = next(row["id"] for row in current["frames"] if 0 <= row["timestamp_us"] <= 1_000_000)
         subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i", "color=c=cyan:s=32x16",
                         "-frames:v", "1", "-threads", "1", str(self.root / "mark.png")],
                        check=True, capture_output=True, timeout=15)
-        self.editor.write_bytes(p2.json_bytes({
+        config = {
             "branding": {"logo": "mark.png", "intro": {"frames": 3, "title": "Synthetic timing test"},
                          "outro": {"frames": 4, "title": "End of test"}},
             "effects": [{"id": "observe", "type": "highlight", "frames": [10, 16], "layer": 10, "ease_frames": 1,
                          "target": {"x": .3, "y": .3, "w": .2, "h": .2},
                          "evidence": {"scene_id": "a", "observation_id": "label-a", "frame_id": screenshot}}],
-        }))
+        }
+        if bookends:
+            config.pop("branding")
+            config["bookends"] = dict(editing_media.BOOKENDS)
+            for slot, color, frequency in (("intro", "red", 523), ("outro", "blue", 827)):
+                path = self.root / config["bookends"][slot]
+                subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
+                                f"color=c={color}:s=160x90:r=24:d=1", "-f", "lavfi", "-i",
+                                f"sine=frequency={frequency}:sample_rate=48000:duration=1", "-c:v", "libx264",
+                                "-c:a", "aac", "-ac", "2", "-threads", "1", str(path)],
+                               check=True, capture_output=True, timeout=15)
+        self.editor.write_bytes(p2.json_bytes(config))
         result = self.run_editing("plan")
         self.assertEqual(result["status"], "AWAITING_APPROVAL")
         with self.assertRaisesRegex(p1.AnalysisError, "Independent editing approval"):
@@ -113,6 +125,30 @@ class EditingStageTests(unittest.TestCase):
         subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(self.root / "test-key"), "-n",
                         editing_plan.NAMESPACE + "-fixture", str(approval_path)], check=True, capture_output=True)
         return ["--editing-approval", str(approval_path), "--editing-signature", str(approval_path) + ".sig"]
+
+    def test_bookends_preserve_source_files_and_bind_approval(self):
+        self.prepare()
+        extra = self.material_edits(bookends=True)
+        generation = Path(self.run_editing("publish", extra)["generation"])
+        comp = p1.read_json(generation / "composition.json")
+        timeline = p1.read_json(self.timeline_generation / "timeline.json")
+        self.assertEqual(comp["content_start"], 24)
+        self.assertEqual(comp["duration_frames"], timeline["duration_frames"] + 48)
+        self.assertEqual(comp["silence"], [[a + 24, b + 24] for a, b in timeline["silence"]])
+        self.assertEqual([row["frames"] for row in comp["narration"]],
+                         [[a + 24, b + 24] for a, b in (row["frames"] for row in timeline["narration"])])
+        for clip in comp["bookends"].values():
+            self.assertEqual(clip["sha256"], p2.file_sha(self.root / clip["asset"]))
+            self.assertEqual(clip["sha256"], p2.file_sha(generation / "assets" / clip["asset"]))
+        self.assertTrue(self.run_editing("validate", extra)["cache_hit"])
+        outro = self.root / "outro.mp4"
+        outro.write_bytes((self.root / "intro.mp4").read_bytes())
+        with self.assertRaisesRegex(p1.AnalysisError, "approval is stale"):
+            self.run_editing("publish", extra)
+        outro.unlink()
+        outro.symlink_to(self.root / "intro.mp4")
+        with self.assertRaisesRegex(p1.AnalysisError, "authorized directory"):
+            self.run_editing("plan")
 
     def test_material_approvals_cache_and_recovery(self):
         self.prepare()

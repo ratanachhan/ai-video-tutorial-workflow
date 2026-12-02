@@ -13,6 +13,13 @@ export type Effect = EffectBase & (
 );
 export type Caption = {id: string; frames: Span; text: string};
 export type Card = {frames: number; title: string};
+export type Bookend = {
+  asset: 'intro.mp4' | 'outro.mp4';
+  sha256: string;
+  duration_frames: number;
+  video_seconds: string;
+  audio_seconds: string;
+};
 export type Branding = {
   background: string;
   foreground: string;
@@ -38,5 +45,6 @@ export type TutorialProps = {
   silence: Span[];
   effects: Effect[];
   branding: Branding;
+  bookends?: Partial<Record<'intro' | 'outro', Bookend>>;
   captions: {language: string; position: 'top' | 'bottom'; band: number; segments: Caption[]};
 };

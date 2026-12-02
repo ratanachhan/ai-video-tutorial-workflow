@@ -268,6 +268,16 @@ shade up to one-quarter second at either edge of the content. No effect removes 
 Overlapping effects need distinct layers and can share one camera when all active targets remain in the approved zoom region. A local PNG logo can be
 referenced by filename beside the editing config and appears on the configured cards.
 
+To retain original opening and closing video with its audio, set
+`"bookends": {"intro": "intro.mp4", "outro": "outro.mp4"}` in the editing config.
+Either slot may be omitted. Use a local MP4 with one zero-based H.264 video
+track and one zero-based AAC track per slot. The full audio must fit the clip's
+video window on the output frame grid. In P7, import the original files into
+the `intro.mp4` and `outro.mp4` input slots. A clip and a title card cannot
+share a slot. The clip hashes, audio durations and frame counts are bound to the
+editing approval. Demo effects stay on their original content frames. Narration
+and captions shift together by the introduction length.
+
 Review `editing-review.md` and the matching JSON artifacts. Independently approve material
 changes, including custom branding or caption placement, with the exact editing challenge:
 

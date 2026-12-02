@@ -2,6 +2,8 @@
 
 import hashlib
 import io
+import json
+import math
 import os
 import re
 import shutil
@@ -21,7 +23,10 @@ MAX_FRAMES = 1_800_000
 MAX_PNG_BYTES = 128 * 1024**2
 MAX_FRAME_BYTES = 32 * 1024**3
 MAX_INDEX_BYTES = 256 * 1024**2
-ENTRY = re.compile(r"(frames/[0-9]+\.png|audio/[0-9]+\.wav|logo\.png)\t([a-f0-9]{64})\t([^\t\n]+)\n")
+BOOKENDS = {"intro": "intro.mp4", "outro": "outro.mp4"}
+TOP_FILE_LIMITS = {**dict.fromkeys(BOOKENDS.values(), media.MAX_SOURCE_BYTES), "logo.png": MAX_PNG_BYTES}
+LOCAL_MP4 = ["-protocol_whitelist", "file", "-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2"]
+ENTRY = re.compile(r"(frames/[0-9]+\.png|audio/[0-9]+\.wav|logo\.png|intro\.mp4|outro\.mp4)\t([a-f0-9]{64})\t([^\t\n]+)\n")
 
 
 def source_times(timeline, *, keyframes=False):
@@ -87,6 +92,31 @@ def local_file(path, parent):
     if path.is_symlink() or not path.is_file() or path.resolve().parent != parent:
         raise AnalysisError(f"Asset must be a regular file within its authorized directory: {path.name}")
     return path
+
+
+def inspect_bookend(path, fps, timeout, log):
+    checksum, _ = media.file_hash(path, media.MAX_SOURCE_BYTES)
+    raw, _ = media.command(["ffprobe", "-v", "error", *LOCAL_MP4, "-show_entries",
+                            "stream=codec_type,codec_name,start_pts,duration_ts,time_base",
+                            "-of", "json", str(path)], timeout, log)
+    streams = json.loads(raw)["streams"]
+    by_type = {stream["codec_type"]: stream for stream in streams}
+    if (len(streams) != 2 or set(by_type) != {"video", "audio"}
+            or by_type["video"]["codec_name"] != "h264" or by_type["audio"]["codec_name"] != "aac"):
+        raise AnalysisError(f"{path.name} must contain one H.264 video and one AAC audio track")
+
+    def duration(kind):
+        track = by_type[kind]
+        if track.get("start_pts") != 0 or track.get("duration_ts", 0) <= 0:
+            raise AnalysisError(f"{path.name} needs a zero-based {kind} track with a positive duration")
+        return track["duration_ts"] * Fraction(track["time_base"])
+
+    video, audio = duration("video"), duration("audio")
+    frames = math.ceil(video * fps)
+    if audio > Fraction(frames, fps):
+        raise AnalysisError(f"{path.name} audio extends beyond its video frame window")
+    return {"asset": path.name, "sha256": checksum, "duration_frames": frames,
+            "video_seconds": str(video), "audio_seconds": str(audio)}
 
 
 def copy_asset(source, target, checksum, limit):
@@ -164,7 +194,7 @@ def stage_frames(folder, index, timeline, log):
     return source_size
 
 
-def stage_assets(directory, timeline, logo, log):
+def stage_assets(directory, timeline, logo, log, bookends=None):
     assets = directory / "assets"
     frames, audio = (assets / name for name in ("frames", "audio"))
     frames.mkdir(parents=True)
@@ -184,6 +214,9 @@ def stage_assets(directory, timeline, logo, log):
             if errors:
                 raise AnalysisError("Brand logo is not a valid PNG")
             index.write(f"logo.png\t{logo[1]}\t-\n")
+        for path, clip in (bookends or {}).values():
+            copy_asset(path, assets / clip["asset"], clip["sha256"], media.MAX_SOURCE_BYTES)
+            index.write(f"{clip['asset']}\t{clip['sha256']}\t-\n")
         index.flush()
         os.fsync(index.fileno())
     for path in (frames, audio, assets, directory):
@@ -200,9 +233,14 @@ def verify_assets(directory, composition):
     if media.file_hash(index, MAX_INDEX_BYTES)[0] != composition["assets_sha256"]:
         raise AnalysisError("Render asset manifest checksum differs")
     fixed = {row["asset"]: row["sha256"] for row in composition["narration"]}
+    for slot, clip in composition.get("bookends", {}).items():
+        if BOOKENDS.get(slot) != clip["asset"]:
+            raise AnalysisError("Unexpected bookend asset name")
+        fixed[clip["asset"]] = clip["sha256"]
     if composition["branding"]["logo_sha256"]:
         fixed["logo.png"] = composition["branding"]["logo_sha256"]
-    if {p.name for p in assets.iterdir()} != {"frames", "audio"} | ({"logo.png"} if "logo.png" in fixed else set()):
+    top_files = {name for name in fixed if "/" not in name}
+    if {p.name for p in assets.iterdir()} != {"frames", "audio"} | top_files:
         raise AnalysisError("Unexpected files in render asset root")
     if {p.name for p in (assets / "audio").iterdir()} != {Path(name).name for name in fixed if name.startswith("audio/")}:
         raise AnalysisError("Unexpected render audio files")
@@ -230,7 +268,7 @@ def verify_assets(directory, composition):
             stat = path.stat()
             inode = (stat.st_dev, stat.st_ino)
             if inode not in checked:
-                limit = MAX_AUDIO_BYTES if name.startswith("audio/") else MAX_PNG_BYTES
+                limit = MAX_AUDIO_BYTES if name.startswith("audio/") else TOP_FILE_LIMITS.get(name, MAX_PNG_BYTES)
                 checked[inode] = media.file_hash(path, limit)[0]
             if checked[inode] != checksum:
                 raise AnalysisError(f"Render asset checksum differs: {name}")

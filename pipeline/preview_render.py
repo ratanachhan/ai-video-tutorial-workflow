@@ -103,6 +103,10 @@ def candidates(comp, timeline, scenes, report):
 
     add(0, 0, "beginning")
     add(total - 1, 0, "ending")
+    end = intro + comp["content_frames"]
+    for slot, pair in (("intro", [0, intro]), ("outro", [end, total])):
+        if slot in comp.get("bookends", {}):
+            span(pair, 0, 1, f"bookend:{slot}")
     for row in timeline["video"]:
         if row["kind"] != "source":
             span(row["frames"], intro, 1, row["kind"])

@@ -65,6 +65,13 @@
       "properties": {
         "effects": {"type": "array", "maxItems": 80, "items": {"$ref": "#/$defs/effect"}},
         "branding": {"$ref": "#/$defs/brand_input"},
+        "bookends": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "intro": {"const": "intro.mp4"},
+            "outro": {"const": "outro.mp4"}
+          }
+        },
         "captions": {
           "type": "object", "additionalProperties": false,
           "properties": {
