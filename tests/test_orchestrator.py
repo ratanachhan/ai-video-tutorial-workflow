@@ -158,6 +158,50 @@ class FullTrial(unittest.TestCase):
         ref = next(row for row in details["stages"] if row["stage"] == stage)["artifacts"][artifact]
         return (base or self.base) / "tutorial" / ref["path"]
 
+    def test_production_v3_challenge_and_signature_via_orchestrator(self):
+        # Exercise the non-fixture signing path with isolated synthetic media and a test-only key.
+        # No real production project, provider, or rendering operation is involved.
+        principal = "fixture@example.com"
+        self.call("init", "--source", self.source)
+        self.install("evidence.json", {"temporal_interval_seconds": .25, "min_gap_seconds": .1})
+        self.install("semantic.json", {"speaking_rate": 600})
+        self.assertEqual(self.cli("continue", exit_code=2)["stage"], "V2")
+        context = self.call("context")
+        frame = context["images"][0]["id"]
+        scene = {"id": "scene", "start_us": 0, "end_us": 4_000_000, "observations": [
+            {"id": "observed", "kind": "screen_content", "text": "Synthetic test pattern.",
+             "question": None, "frame_ids": [frame]}]}
+        scenes = {"version": 1, "context_sha256": context["semantic_context_sha256"],
+                  "coverage": "sampled", "scenes": [scene]}
+        draft = {"version": 1, "context_sha256": context["semantic_context_sha256"],
+                 "scenes_sha256": digest(scenes), "language": "en", "segments": [
+                     {**fixtures.row("a", 0, 1_000_000), "role": "procedure",
+                      "observation_ids": ["observed"], "frame_ids": [frame], "text": "Test pattern."}]}
+        self.install("scenes.json", scenes)
+        self.install("draft.json", draft)
+        self.install("usage.json", {"model_calls": 0, "input_tokens": None, "output_tokens": None})
+        self.assertEqual(self.cli("resume", exit_code=2)["stage"], "V3")
+        record = self.cli("--reviewer", principal, "challenge", "V3", "--principal", principal)
+        self.assertEqual(record["reviewer"], principal)
+        root = self.base / "tutorial"
+        direct = subprocess.run([sys.executable, "-m", "pipeline.semantic_analysis",
+                                 "--source", str(root / "inputs/source"), "--manifest",
+                                 str(self.depend("V1", "manifest")), "--output-dir", str(root / "p2"),
+                                 "challenge", "--reviewer", principal],
+                                cwd=media.ROOT, capture_output=True, check=True, timeout=30)
+        self.assertEqual(direct.stdout, p2.json_bytes(record))
+        challenge = self.root / "production-path-test.json"
+        challenge.write_bytes(direct.stdout)
+        subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(self.key), "-n", p2.NAMESPACE,
+                        str(challenge)], check=True, capture_output=True)
+        self.call("input", "narration.sig", "--file", str(challenge) + ".sig")
+        # Same signed bytes must be rejected under a different, unauthorized principal.
+        self.assertEqual(self.cli("--reviewer", "untrusted@example.com", "run", "V3",
+                                  exit_code=1)["status"], "FAIL")
+        self.assertEqual(self.cli("--reviewer", principal, "run", "V3")["status"], "PASS")
+        self.assertEqual(self.call("--reviewer", principal, "status")["next"]["stage"], "V4")
+        self.assertEqual(self.call("resources")["orchestrator_paid_requests"], 0)
+
     @unittest.skipUnless(os.getenv("P7_SMOKE") == "1", "requires local Chromium trial")
     def test_complete_resumable_fixture_final_and_portable_restore(self):
         source_hash = store.sha(self.source)

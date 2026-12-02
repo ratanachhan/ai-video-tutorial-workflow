@@ -95,12 +95,11 @@ class StageIO:
     def path(self, stage):
         return self.root / stage
 
-    def semantic(self, action, **options):
+    def semantic(self, action, sub=()):
         with p2.workspace(self.path("p2"), self.source, self.dep("V1", "manifest")) as root:
+            # Required subcommand arguments must be present before argparse validates them.
             p2_args = args(p2.parser, {"source": self.source, "manifest": self.dep("V1", "manifest"),
-                                      "output-dir": root}, action, options.pop("sub", ()))
-            for key, value in options.items():
-                setattr(p2_args, key, value)
+                                      "output-dir": root}, action, sub)
             return p2.execute(root, p2_args)
 
     def voice_args(self):
@@ -143,7 +142,7 @@ class StageIO:
         if stage == "V3":
             if self.meta["fixture"]:
                 return p2.approval_record("offline-fixture", self.fixture_scope())
-            return self.semantic("challenge", reviewer=reviewer)
+            return self.semantic("challenge", ("--reviewer", reviewer))
         if stage == "V5":
             return p4.execute(args(p4.parser, {**self.timing(), "config": self.input("timeline.json"),
                                                "output-dir": self.path("p4")}, "challenge", ("--reviewer", reviewer)))
@@ -205,7 +204,8 @@ class StageIO:
             return {"record": path, "signature": signature}, {}
         if not self.settings.reviewer:
             raise Pending("human", "Provide the independent narration reviewer identity.")
-        saved = self.semantic("approve", reviewer=self.settings.reviewer, allowed_signers=self.signers, signature=signature)
+        saved = self.semantic("approve", ("--reviewer", self.settings.reviewer,
+                                          "--allowed-signers", self.signers, "--signature", signature))
         path = Path(saved["approval"])
         return {"record": path, "signature": path.with_suffix(".sig")}, {}
 
