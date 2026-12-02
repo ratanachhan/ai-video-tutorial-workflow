@@ -66,3 +66,13 @@ Synthetic tones cannot verify narration or semantic correspondence. Preserve the
 between measurements, heuristic indicators and qualitative findings. Route defects to the
 affected stage without automatically running it. Only the independent reviewer may sign the
 exact preview, evidence, quality report and decision. Stop at the signed preview decision.
+
+## P7 orchestration
+
+Use `python3 -m pipeline.orchestrator` for project status, staged production, resumable
+checkpoints, and independently approved final rendering. Start with `status` and load only
+the references and evidence identified by `context`. For new narration follow the P2
+evidence procedure above. For branding and preview decisions follow the P5 and P6 sections.
+Record user instructions, agent proposals, and open questions separately. Treat an approval
+to render as independent of all proposals and spending decisions. Export a private portable
+checkpoint before temporary worker storage expires. The README documents commands and gates.

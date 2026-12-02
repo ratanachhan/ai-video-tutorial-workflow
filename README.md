@@ -384,3 +384,97 @@ production. Any change to the preview, quality report, evidence, feedback, upstr
 render plan invalidates the previous binding. Exit 0 means success, 1 means invalid input or execution
 failure, and 2 means technical failure, rejection or revision required. Test with `P6_SMOKE=1` and
 `P6_CHROMIUM` pointing to a local binary to enable the end-to-end synthetic preview trial.
+
+## P7 project orchestration and approved final rendering
+
+Use `python3 -m pipeline.orchestrator` to manage an isolated V0–V9 project. The project
+directory contains a private source copy, independent stage workspaces, hash-bound receipts,
+and a versioned journal. The original file is preserved. Keep project artifacts out of Git.
+
+```bash
+workflow=(python3 -m pipeline.orchestrator --root "$private_projects" --project my-tutorial)
+"${workflow[@]}" init --source "$recording" --brief "$brief_json"
+"${workflow[@]}" list
+"${workflow[@]}" plan
+"${workflow[@]}" continue
+"${workflow[@]}" status
+"${workflow[@]}" context
+"${workflow[@]}" dependencies
+"${workflow[@]}" approvals
+"${workflow[@]}" resources
+```
+
+`continue` and `resume` advance to the first unresolved decision, conflict, or failure.
+`run V5` runs only V5 and requires valid preceding receipts. `plan` is a dry run.
+The workflow stops at V2 until you supply grounded observations and narration. Use the selected
+frame IDs and context digest from `context`, then install JSON with `input scenes.json --file …`
+and `input draft.json --file …`. Use the P2 procedure to build those objects. Actual model
+usage, if reported, can be installed in `usage.json`. The CLI never fabricates observations.
+
+Install manual narration with `input manual/example.wav --file …`, a voice configuration
+with `input voice.json --file …`, and an `imports.json` mapping segment IDs to
+`manual/example.wav`-style project-relative paths. P7 can reuse verified audio from an existing
+P3 cache. It stops for pending paid voice requests or unknown outcomes and does not send requests.
+Use `p2`, `p3`, `p4`, `p5`, and `p6` directories as the corresponding stage workspaces.
+No provider credentials belong in project files.
+
+### Decisions and revisions
+
+Supply `--signers`, `--review-signers`, `--reviewer`, and `--chromium` as global options
+before the operation where applicable. Signer trust stays outside the repository and project roots.
+Use `challenge V3 --principal REVIEWER`, or `challenge V5`, `V6` or `V8` with the same
+principal option, after preparing the corresponding stage. Have the independent human sign
+the challenge with the existing P2, P4, P5 or P6 signature namespace. Install the resulting
+`narration.sig`, or the appropriate `timing-record.json` / `timing.sig`,
+`editing-record.json` / `editing.sig`, or `preview-record.json` / `preview.sig` pair.
+Install `feedback.json` before asking for the V8 challenge. The CLI stops when gates are unmet.
+
+Use `revise V2 "Revise segment introduction"` to record a targeted revision. Install the
+replacement draft when ready, then request fresh approval. The cache reuses unchanged audio
+segments after reapproval. Replace `editing.json` and, if needed, `logo.png` for a branding
+change. Narration and audio remain reusable. Replace a source only with an explicit
+`input source --file …` operation. For project notes use `remember user_instruction`,
+`remember agent_proposal`, or `remember unresolved_question`. Notes do not grant approval.
+
+An offline fixture must be initialized with `--fixture`. Sign the generated fixture narration
+record as `offline-fixture` in the `video-tutorial-narration-fixture` namespace. Fixture
+timing, editing, and preview decisions use their respective fixture namespaces.
+Fixture approvals and synthetic tones cannot authorize production.
+
+### Checkpoints, budgets and final render
+
+```bash
+"${workflow[@]}" export "$private_checkpoint_zip"
+python3 -m pipeline.orchestrator --root "$fresh_private_projects" restore "$private_checkpoint_zip"
+"${workflow[@]}" render-final
+```
+
+Export a complete portable archive for resumable state and its managed assets. A metadata-only
+export is useful for inspection and cannot resume. Provide the independent public signer trust
+and matching local renderer separately. Relocation reuses valid evidence, signed narration, and
+normalized sound bytes. P3 binds execution to the absolute workspace, so restore invalidates
+the old voice job scope and downstream approvals. Rebuild from V4 and get current review
+signatures. Historical previews and finals remain available inside a complete archive but carry
+no authority to render again. Keep checkpoint files private and share them only through an
+authorized download or explicitly configured private storage.
+
+Application budgets cover context JSON (default 48,000 bytes), up to the existing 24 evidence
+images, context command output (default 65,536 bytes), subprocess launch count (default 200),
+and admission of children within the configurable stage time window (default 1,800 seconds).
+Stage-specific subprocess and render timeouts still apply. The journal observes child process
+counts and elapsed time at the Python boundary, stage and rendering elapsed time, context and
+image sizes, cache observations, and P3 request ledger records. Worker-internal model tokens,
+unobserved subprocess output, renderer-internal process counts, and unknown provider costs
+remain unavailable.
+
+V9 revalidates P6 approval and renderer compatibility before rendering and again before
+publication. It reuses P6 technical QA and publishes `final.mp4`, `final.json`,
+`quality-report.json`, and cue-level `captions.vtt` when approved captions exist.
+V9 permits encoding-quality changes while keeping the exact approved preview dimensions,
+frame rate, frame count, and reviewed composition. To use different final dimensions, set
+those dimensions in the P6 preview, render it, and get independent approval again.
+`final.json` under the project inputs accepts requested `width`, `height`, `crf`,
+`concurrency`, `timeout_seconds`, and `max_output_bytes`.
+Exit 0 means success, 1 means failure, and 2 means a missing decision or blocked stage.
+For browser-worker delivery, create and independently restore each release Git bundle,
+publish only source changes, and download project checkpoints before the worker expires.
