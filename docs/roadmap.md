@@ -5,7 +5,7 @@ P2: implemented bounded Codex evidence preparation, semantic and narration draft
 P3: implements signed narration and spending gates, deterministic offline and manual audio, bounded TTS adapters, and segment-level normalized audio caching. Live verification is separate.
 P4: verified local presentation-time mapping, measured narration, intentional silence, signed material timing adjustments, and atomic timeline publication.
 P5: validated editing plans, independently signed effects, VFR-aware frame staging, reusable Remotion components, and approved segment captions.
-P6: preview, validation and digest-bound human approval.
+P6: local preview rendering, whole-file technical QA, bounded review evidence, targeted revision routing, and digest-bound independent review.
 P7: resumable orchestration, dependency invalidation, budget enforcement and audit.
 P8: real 60-second tutorial with end-to-end evidence.
 

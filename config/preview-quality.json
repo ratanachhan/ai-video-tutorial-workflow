@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "sample_rate": 48000,
+  "channels": 2,
+  "audio_tail_tolerance_samples": 2048,
+  "audio_boundary_guard_ms": 60,
+  "silence_peak": 512,
+  "speech_rms_floor": 64,
+  "clipping_sample": 32760,
+  "black_luma": 12,
+  "black_fraction": 0.98,
+  "hold_mean_luma_delta": 3,
+  "source_mean_luma_delta": 18,
+  "max_mapping_probes": 8,
+  "max_review_frames": 24,
+  "max_review_pixels": 921600,
+  "max_review_bytes": 16777216
+}

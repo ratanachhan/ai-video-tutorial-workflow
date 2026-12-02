@@ -298,3 +298,89 @@ the source or annotations. Intro and outro frames explicitly shift or extend the
 Use `npm run test:components` for component checks. Enable `P5_SMOKE=1` when running
 the Python suite to include a full synthetic Remotion render. Set `P5_CHROMIUM` to a
 local Chromium executable if it is installed outside `/usr/bin/chromium`.
+
+## P6 preview, quality checks and independent review
+
+P6 revalidates the active P5 generation and signed upstream approvals. Use the same P5 inputs
+with a separate P6 output workspace. If you used optional P5 settings or signatures, pass those
+same flags to P6. The renderer uses the pinned Remotion dependencies and a local Chromium binary.
+
+```bash
+p6=(python3 -m pipeline.preview
+  --source "$source" --manifest "$frame_manifest"
+  --p2-dir "$p2_dir" --p3-dir "$p3_dir" --voice-plan "$voice_plan"
+  --p4-dir "$p4_dir" --p5-dir "$p5_dir" --output-dir "$p6_dir"
+  --chromium "$chromium")
+"${p6[@]}" plan
+"${p6[@]}" render
+"${p6[@]}" verify
+"${p6[@]}" inspect
+"${p6[@]}" evidence
+"${p6[@]}" route
+```
+
+Add `--preview-config preview-config.json` to customize the render. Defaults are a maximum
+height of 720 pixels, concurrency 2, a 900-second process timeout, H.264 CRF 20, a 512 MiB per-file
+limit, and at most 24 review frames. Preview dimensions retain the exact P5 aspect ratio, are
+even and use no upscaling. Highly unusual ratios can require a higher maximum height.
+The resolution is used as Remotion composition metadata with the original P5 frame count and FPS.
+The renderer writes only local output and publishes complete, technically validated generations.
+`recover` reuses a valid generation or rebuilds it. Use global `--force` to render again.
+`route --attempt` lists targeted corrections for the latest failed attempt under the current plan.
+No route executes a stage or incurs a provider charge.
+
+Each successful generation contains `preview-plan.json`, `preview.mp4`,
+`preview-manifest.json`, `quality-report.json`, `quality-review.md`,
+`review-feedback.json`, `review-frames.json`, and checksummed PNGs under `review-frames/`.
+The plan binds source, narration, audio, timeline, composition, edit approvals, render settings,
+tool provenance, and the QA policy. A signed review is published in a separate generation
+as `preview-approval.json` and its matching `review-feedback.json`.
+
+### Measurements and tolerances
+
+- Every video frame is decoded. Its presentation timestamp must equal its zero-based frame index
+  divided by the approved integer FPS, and the frame count and video stream duration must be exact.
+- AAC audio must start at zero when present, decode at 48 kHz stereo, and agree with the video
+  duration and expected PCM length within 2,048 samples. MP4 container duration has the larger
+  of one frame or 2,048 audio samples of rounding tolerance.
+- Narration windows are checked for audible activity, with a 64 PCM RMS threshold. The interior
+  of intentional silence must peak at or below 512 PCM units after two 60 ms codec guard margins.
+  Short silence is marked NOT RUN. These checks verify technical timing and activity.
+- A sample at magnitude 32,760 or greater flags possible clipping. A decoded frame with at least
+  98% of downscaled pixels at luma 12 or below flags possible darkness. These indicators require
+  inspection for intentional content. They do not establish a defect by themselves.
+- The exact P4 source-frame selections are checked against the P5 asset index for the full content.
+  Up to eight unobstructed decoded preview frames are compared with the corresponding staged PNG
+  geometry (mean luma delta at most 18 at 32×18). Static holds use a tighter adjacent-frame mean
+  luma delta of 3. Dynamic overlays can prevent the decoded-pixel hold check.
+- Review image selection prioritizes the beginning, ending, P4 adjustments, suspected defects,
+  effects, actual scene boundaries, and captions. Images are capped at 24, 921,600 pixels each,
+  and a combined 16 MiB. The manifest records exact frame IDs, rational times, bytes, hashes, and
+  omissions. The workflow does not load complete videos into model context.
+
+Preview caching is local. H.264/AAC byte equality across machines or tool versions is not guaranteed.
+
+### Independent V8 decision
+
+Read the measured findings and sample evidence before asking the authorized reviewer to inspect
+the actual preview locally. Start from the generated feedback template and save a separate
+feedback file with decision `approve`, `reject`, or `revision_requested`. A PASS needs a relevant
+recorded evidence ID. Visual checks use `frame-00000000`-style IDs from the manifest.
+Pronunciation and audio quality use `audio:<segment-id>`. Semantic correspondence requires both.
+A rejected or revised review needs a specific failed check. Mandatory technical failures block approval.
+
+```bash
+"${p6[@]}" challenge --reviewer "$reviewer" --feedback "$feedback" > "$preview_record"
+ssh-keygen -Y sign -f "$reviewer_key" -n video-tutorial-preview "$preview_record"
+p6+=(--review-signers "$preview_allowed_signers")
+review=(--feedback "$feedback" --record "$preview_record" --signature "$preview_record.sig")
+"${p6[@]}" review "${review[@]}"
+"${p6[@]}" verify-approval "${review[@]}"
+```
+
+Fixture decisions use the `video-tutorial-preview-fixture` signature namespace. Qualitative
+sound and semantic checks remain NOT RUN for synthetic tones. A fixture approval never authorizes
+production. Any change to the preview, quality report, evidence, feedback, upstream approval, or
+render plan invalidates the previous binding. Exit 0 means success, 1 means invalid input or execution
+failure, and 2 means technical failure, rejection or revision required. Test with `P6_SMOKE=1` and
+`P6_CHROMIUM` pointing to a local binary to enable the end-to-end synthetic preview trial.

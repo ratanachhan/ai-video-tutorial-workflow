@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "sha": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "config": {
+      "type": "object", "additionalProperties": false,
+      "required": ["max_height", "concurrency", "timeout_seconds", "max_output_bytes", "max_review_frames", "crf"],
+      "properties": {
+        "max_height": {"type": "integer", "minimum": 144, "maximum": 2160},
+        "concurrency": {"type": "integer", "minimum": 1, "maximum": 8},
+        "timeout_seconds": {"type": "integer", "minimum": 1, "maximum": 7200},
+        "max_output_bytes": {"type": "integer", "minimum": 1048576, "maximum": 2147483648},
+        "max_review_frames": {"type": "integer", "minimum": 1, "maximum": 24},
+        "crf": {"type": "integer", "minimum": 12, "maximum": 32}
+      }
+    },
+    "feedback": {
+      "type": "object", "additionalProperties": false,
+      "required": ["version", "decision", "checks"],
+      "properties": {
+        "version": {"const": 1},
+        "decision": {"enum": ["approve", "reject", "revision_requested"]},
+        "checks": {
+          "type": "array", "maxItems": 10,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["id", "status", "note", "evidence"],
+            "properties": {
+              "id": {"enum": ["ui_readability", "framing", "annotation_accuracy", "captions", "branding",
+                              "sensitive_exposure", "pronunciation", "semantic_sync", "evidence_coverage", "audio_quality"]},
+              "status": {"enum": ["PASS", "FAIL", "NOT RUN"]},
+              "note": {"type": "string", "minLength": 1, "maxLength": 500, "pattern": "\\S"},
+              "evidence": {"type": "array", "maxItems": 12, "uniqueItems": true,
+                           "items": {"type": "string", "pattern": "^(frame-[0-9]{8}|audio:[a-zA-Z0-9_-]{1,64})$"}}
+            }
+          }
+        }
+      }
+    },
+    "approval": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "decision", "reviewer", "artifact_sha256"],
+      "properties": {
+        "kind": {"const": "preview"}, "decision": {"const": "approved"},
+        "reviewer": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.@+-]{0,99}$"},
+        "artifact_sha256": {"$ref": "#/$defs/sha"}
+      }
+    }
+  }
+}

@@ -53,3 +53,16 @@ For V6, use the P5 CLI in README.md against the active P4 generation. Link targe
 to an observed P1 screenshot and resolved P2 observation. Present the editing review before
 requesting an independent editing signature. Use neutral branding without approved assets.
 Keep synthetic audio fixtures visibly identified. Stop at validated composition artifacts.
+
+## P6 preview quality and independent review
+
+For V7 and V8, use the P6 CLI in README.md. Read the current quality report and the
+bounded review-frame manifest. Use only cited review images in context. Check UI readability,
+framing, annotation accuracy, captions, branding and sensitive information against actual
+frames. Ask an authorized human to listen locally to the matching narration clips for
+pronunciation, intelligibility and correspondence to visible actions. Cite the relevant frame
+and audio IDs, and mark checks NOT RUN when evidence or authorized review is unavailable.
+Synthetic tones cannot verify narration or semantic correspondence. Preserve the distinction
+between measurements, heuristic indicators and qualitative findings. Route defects to the
+affected stage without automatically running it. Only the independent reviewer may sign the
+exact preview, evidence, quality report and decision. Stop at the signed preview decision.
