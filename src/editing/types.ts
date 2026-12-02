@@ -13,6 +13,7 @@ export type Effect = EffectBase & (
 );
 export type Caption = {id: string; frames: Span; text: string};
 export type Card = {frames: number; title: string};
+export type Bookend = {asset: 'intro.mp4' | 'outro.mp4'; frames: number; sha256: string; source_size: Span};
 export type Branding = {
   background: string;
   foreground: string;
@@ -22,6 +23,7 @@ export type Branding = {
   intro_frames: number;
   outro_frames: number;
   logo_sha256: string | null;
+  bookends?: {intro?: Bookend; outro?: Bookend};
 };
 export type TutorialProps = {
   version: number;

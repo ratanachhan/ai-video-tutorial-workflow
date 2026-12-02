@@ -7,7 +7,7 @@ from jsonschema import Draft202012Validator
 from pipeline import media_analysis as media
 from pipeline.contracts import digest
 from pipeline.media_analysis import AnalysisError, read_json
-from pipeline.editing_media import MAX_PNG_BYTES, dimensions, local_file, source_times
+from pipeline.editing_media import MAX_PNG_BYTES, dimensions, inspect_bookend, local_file, source_times
 
 SCHEMA = media.ROOT / "schemas/editing.schema.json"
 NEUTRAL = {"background": "#121826", "foreground": "#FFFFFF", "accent": "#67E8F9", "intro": None, "outro": None}
@@ -135,7 +135,18 @@ def build(timeline, timeline_sha, script, scenes, manifest, config, implementati
     fps = timeline["config"]["fps"]
     if any(card and card["frames"] > 30 * fps for card in (brand["intro"], brand["outro"])):
         raise AnalysisError("Intro and outro cards must be at most 30 seconds each")
-    intro, outro = (brand[name]["frames"] if brand[name] else 0 for name in ("intro", "outro"))
+    clips = {}
+    if config:
+        requested = read_json(config).get("bookends", {})
+        for role, filename in requested.items():
+            if brand[role]:
+                raise AnalysisError("Use either an original clip or a title card for each bookend")
+            clip = local_file(config.resolve().parent / filename, config.resolve().parent)
+            clips[role] = inspect_bookend(clip, fps)
+    if clips:
+        brand["bookends"] = clips
+    intro, outro = (clips[name]["frames"] if name in clips else brand[name]["frames"] if brand[name] else 0
+                    for name in ("intro", "outro"))
     width, height = (timeline["config"][key] for key in ("width", "height"))
     # Even dimensions are required by the existing H.264 export toolchain.
     if min(width, height) < 144 or width % 2 or height % 2:
@@ -146,6 +157,8 @@ def build(timeline, timeline_sha, script, scenes, manifest, config, implementati
         if not timeline["fixture"]:
             captions.append({"id": row["id"], "frames": [frame + intro for frame in row["frames"]],
                              "text": texts[row["id"]]})
+    if intro + timeline["duration_frames"] + outro > 1_800_000:
+        raise AnalysisError("Assembled composition exceeds the frame safety limit")
     branding = {"version": 1, **brand, "intro_frames": intro, "outro_frames": outro}
     caption_plan = {"version": 1, **style, "language": script["language"], "segments": captions,
                     "time_basis": "output_frames_exclusive_end", "layout": "reserved_band"}

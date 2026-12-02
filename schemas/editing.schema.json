@@ -1,89 +1,378 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "frame": {"type": "integer", "minimum": 0},
-    "range": {
-      "type": "array", "prefixItems": [{"$ref": "#/$defs/frame"}, {"$ref": "#/$defs/frame"}],
-      "minItems": 2, "maxItems": 2
+    "frame": {
+      "type": "integer",
+      "minimum": 0
     },
-    "unit": {"type": "number", "minimum": 0, "maximum": 1},
-    "id": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$"},
-    "text": {"type": "string", "minLength": 1, "maxLength": 180, "pattern": "[^\\s]"},
-    "color": {"type": "string", "pattern": "^#[a-fA-F0-9]{6}$"},
+    "range": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/frame"
+        },
+        {
+          "$ref": "#/$defs/frame"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "unit": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180,
+      "pattern": "[^\\s]"
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^#[a-fA-F0-9]{6}$"
+    },
     "card": {
-      "type": "object", "additionalProperties": false, "required": ["frames", "title"],
-      "properties": {"frames": {"type": "integer", "minimum": 1, "maximum": 3600}, "title": {"$ref": "#/$defs/text"}}
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frames",
+        "title"
+      ],
+      "properties": {
+        "frames": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600
+        },
+        "title": {
+          "$ref": "#/$defs/text"
+        }
+      }
     },
     "brand_input": {
-      "type": "object", "additionalProperties": false,
+      "type": "object",
+      "additionalProperties": false,
       "properties": {
-        "background": {"$ref": "#/$defs/color"}, "foreground": {"$ref": "#/$defs/color"},
-        "accent": {"$ref": "#/$defs/color"},
-        "intro": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/card"}]},
-        "outro": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/card"}]},
-        "logo": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}\\.png$"}
+        "background": {
+          "$ref": "#/$defs/color"
+        },
+        "foreground": {
+          "$ref": "#/$defs/color"
+        },
+        "accent": {
+          "$ref": "#/$defs/color"
+        },
+        "intro": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/card"
+            }
+          ]
+        },
+        "outro": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/card"
+            }
+          ]
+        },
+        "logo": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}\\.png$"
+        }
       }
     },
     "target": {
-      "type": "object", "additionalProperties": false, "required": ["x", "y", "w", "h"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
       "properties": {
-        "x": {"$ref": "#/$defs/unit"}, "y": {"$ref": "#/$defs/unit"},
-        "w": {"$ref": "#/$defs/unit"}, "h": {"$ref": "#/$defs/unit"}
+        "x": {
+          "$ref": "#/$defs/unit"
+        },
+        "y": {
+          "$ref": "#/$defs/unit"
+        },
+        "w": {
+          "$ref": "#/$defs/unit"
+        },
+        "h": {
+          "$ref": "#/$defs/unit"
+        }
       }
     },
     "evidence": {
-      "type": "object", "additionalProperties": false, "required": ["scene_id", "observation_id", "frame_id"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scene_id",
+        "observation_id",
+        "frame_id"
+      ],
       "properties": {
-        "scene_id": {"$ref": "#/$defs/id"}, "observation_id": {"$ref": "#/$defs/id"},
-        "frame_id": {"$ref": "#/$defs/id"}
+        "scene_id": {
+          "$ref": "#/$defs/id"
+        },
+        "observation_id": {
+          "$ref": "#/$defs/id"
+        },
+        "frame_id": {
+          "$ref": "#/$defs/id"
+        }
       }
     },
     "effect": {
-      "type": "object", "additionalProperties": false,
-      "required": ["id", "type", "frames", "layer", "ease_frames"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "frames",
+        "layer",
+        "ease_frames"
+      ],
       "properties": {
-        "id": {"$ref": "#/$defs/id"},
-        "type": {"enum": ["zoom", "highlight", "step", "arrow", "callout", "cursor", "transition"]},
-        "frames": {"$ref": "#/$defs/range"}, "ease_frames": {"$ref": "#/$defs/frame"},
-        "layer": {"type": "integer", "minimum": 0, "maximum": 100},
-        "target": {"$ref": "#/$defs/target"}, "evidence": {"$ref": "#/$defs/evidence"},
-        "scale": {"type": "number", "exclusiveMinimum": 1, "maximum": 1.8},
-        "number": {"type": "integer", "minimum": 1, "maximum": 99}, "label": {"$ref": "#/$defs/text"},
-        "color": {"$ref": "#/$defs/color"}
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "enum": [
+            "zoom",
+            "highlight",
+            "step",
+            "arrow",
+            "callout",
+            "cursor",
+            "transition"
+          ]
+        },
+        "frames": {
+          "$ref": "#/$defs/range"
+        },
+        "ease_frames": {
+          "$ref": "#/$defs/frame"
+        },
+        "layer": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "target": {
+          "$ref": "#/$defs/target"
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        },
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 1,
+          "maximum": 1.8
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 99
+        },
+        "label": {
+          "$ref": "#/$defs/text"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        }
       },
       "allOf": [
-        {"if": {"properties": {"type": {"const": "zoom"}}}, "then": {"required": ["scale"]}, "else": {"not": {"required": ["scale"]}}},
-        {"if": {"properties": {"type": {"const": "step"}}}, "then": {"required": ["number"]}, "else": {"not": {"required": ["number"]}}},
-        {"if": {"properties": {"type": {"const": "callout"}}}, "then": {"required": ["label"]}, "else": {"not": {"required": ["label"]}}},
-        {"if": {"properties": {"type": {"const": "transition"}}},
-         "then": {"not": {"anyOf": [{"required": ["target"]}, {"required": ["evidence"]}]}},
-         "else": {"required": ["target", "evidence"]}}
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "zoom"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "scale"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "scale"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "step"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "number"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "number"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "callout"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "label"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "label"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "transition"
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "target"
+                  ]
+                },
+                {
+                  "required": [
+                    "evidence"
+                  ]
+                }
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "target",
+              "evidence"
+            ]
+          }
+        }
       ]
     },
     "input": {
-      "type": "object", "additionalProperties": false,
+      "type": "object",
+      "additionalProperties": false,
       "properties": {
-        "effects": {"type": "array", "maxItems": 80, "items": {"$ref": "#/$defs/effect"}},
-        "branding": {"$ref": "#/$defs/brand_input"},
-        "captions": {
-          "type": "object", "additionalProperties": false,
-          "properties": {
-            "position": {"enum": ["top", "bottom"]},
-            "band": {"type": "number", "minimum": 0.15, "maximum": 0.35}
+        "effects": {
+          "type": "array",
+          "maxItems": 80,
+          "items": {
+            "$ref": "#/$defs/effect"
           }
         },
-        "source_audio": {"const": "excluded"},
-        "music": {"const": false},
-        "sound_effects": {"const": false}
+        "branding": {
+          "$ref": "#/$defs/brand_input"
+        },
+        "captions": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "position": {
+              "enum": [
+                "top",
+                "bottom"
+              ]
+            },
+            "band": {
+              "type": "number",
+              "minimum": 0.15,
+              "maximum": 0.35
+            }
+          }
+        },
+        "source_audio": {
+          "const": "excluded"
+        },
+        "music": {
+          "const": false
+        },
+        "sound_effects": {
+          "const": false
+        },
+        "bookends": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "intro": {
+              "const": "intro.mp4"
+            },
+            "outro": {
+              "const": "outro.mp4"
+            }
+          }
+        }
       }
     },
     "approval": {
-      "type": "object", "additionalProperties": false,
-      "required": ["kind", "decision", "reviewer", "artifact_sha256"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "decision",
+        "reviewer",
+        "artifact_sha256"
+      ],
       "properties": {
-        "kind": {"const": "editing"}, "decision": {"const": "approved"},
-        "reviewer": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.@+-]{0,99}$"},
-        "artifact_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+        "kind": {
+          "const": "editing"
+        },
+        "decision": {
+          "const": "approved"
+        },
+        "reviewer": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.@+-]{0,99}$"
+        },
+        "artifact_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
       }
     }
   }

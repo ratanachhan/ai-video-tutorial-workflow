@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import json
 import os
 import re
 import shutil
@@ -21,7 +22,10 @@ MAX_FRAMES = 1_800_000
 MAX_PNG_BYTES = 128 * 1024**2
 MAX_FRAME_BYTES = 32 * 1024**3
 MAX_INDEX_BYTES = 256 * 1024**2
-ENTRY = re.compile(r"(frames/[0-9]+\.png|audio/[0-9]+\.wav|logo\.png)\t([a-f0-9]{64})\t([^\t\n]+)\n")
+ENTRY = re.compile(r"(frames/[0-9]+\.png|audio/[0-9]+\.wav|logo\.png|intro\.mp4|outro\.mp4)\t([a-f0-9]{64})\t([^\t\n]+)\n")
+MAX_BOOKEND_BYTES = 1024**3
+MAX_BOOKEND_SECONDS = 600
+BOOKEND_INPUT = ["-protocol_whitelist", "file", "-format_whitelist", "mov", "-f", "mov"]
 
 
 def source_times(timeline, *, keyframes=False):
@@ -87,6 +91,58 @@ def local_file(path, parent):
     if path.is_symlink() or not path.is_file() or path.resolve().parent != parent:
         raise AnalysisError(f"Asset must be a regular file within its authorized directory: {path.name}")
     return path
+
+
+def inspect_bookend(path, fps):
+    """Conservative original-media contract: local, zero-origin, CFR H.264/AAC MP4.
+
+    No implicit trimming, resampling of frame rate, or replacement of audio is allowed.
+    """
+    checksum, size = media.file_hash(path, MAX_BOOKEND_BYTES)
+    with tempfile.TemporaryFile() as log:
+        raw, errors = media.command(["ffprobe", "-v", "error", *BOOKEND_INPUT,
+                                     "-show_streams", "-show_format", "-of", "json", str(path)], 120, log)
+        if errors:
+            raise AnalysisError("Cannot inspect the original bookend")
+        streams = json.loads(raw)["streams"]
+        videos = [row for row in streams if row["codec_type"] == "video"]
+        audios = [row for row in streams if row["codec_type"] == "audio"]
+        if len(streams) != 2 or len(videos) != 1 or len(audios) != 1:
+            raise AnalysisError("Bookends require exactly one video and one original audio stream")
+        video, audio = videos[0], audios[0]
+        if (video["codec_name"] != "h264" or audio["codec_name"] != "aac"
+                or Fraction(video["avg_frame_rate"]) != fps or Fraction(video["r_frame_rate"]) != fps
+                or video.get("start_pts") != 0 or audio.get("start_pts") != 0
+                or video.get("sample_aspect_ratio") not in ("1:1", None, "N/A")
+                or video.get("disposition", {}).get("attached_pic")
+                or any(row.get("rotation", 0) for row in video.get("side_data_list", []))
+                or "rotate" in video.get("tags", {})):
+            raise AnalysisError("Bookend requires zero-origin, unrotated square-pixel H.264/AAC at the project FPS")
+        width, height = video["width"], video["height"]
+        if not all(type(v) is int and 2 <= v <= 8192 for v in (width, height)):
+            raise AnalysisError("Bookend dimensions exceed supported limits")
+        duration = Fraction(video["duration_ts"]) * Fraction(video["time_base"])
+        count = duration * fps
+        if duration <= 0 or duration > MAX_BOOKEND_SECONDS or count.denominator != 1:
+            raise AnalysisError("Bookend duration must be an exact positive frame count within 600 seconds")
+        audio_duration = Fraction(audio["duration_ts"]) * Fraction(audio["time_base"])
+        if audio_duration <= 0 or abs(audio_duration - duration) > Fraction(1, fps):
+            raise AnalysisError("Bookend audio/video duration mismatch exceeds one frame; review the source")
+        raw, errors = media.command(["ffprobe", "-v", "error", *BOOKEND_INPUT, "-select_streams", "v:0",
+                                     "-show_entries", "frame=best_effort_timestamp", "-of", "csv=p=0", str(path)], 120, log)
+        ticks = [int(line.split(b",", 1)[0]) for line in raw.splitlines() if line.split(b",", 1)[0].strip()]
+        if errors or len(ticks) != int(count) or any(
+                Fraction(tick) * Fraction(video["time_base"]) != Fraction(i, fps) for i, tick in enumerate(ticks)):
+            raise AnalysisError("Bookend decoded presentation clock is not exact CFR")
+        _, errors = media.command(["ffmpeg", "-nostdin", "-v", "error", "-xerror", *BOOKEND_INPUT, "-i", str(path),
+                                   "-map", "0:v:0", "-map", "0:a:0", "-f", "null", "-"], 120, log)
+        if errors:
+            raise AnalysisError("Bookend contains undecodable media")
+    if media.file_hash(path, MAX_BOOKEND_BYTES) != (checksum, size):
+        raise AnalysisError("Bookend changed during validation")
+    return {"asset": path.name, "sha256": checksum, "bytes": size, "frames": int(count),
+            "source_size": [width, height], "audio_duration": str(audio_duration),
+            "audio_policy": "original_unmixed", "video_policy": "contain_no_overlays"}
 
 
 def copy_asset(source, target, checksum, limit):
@@ -164,7 +220,7 @@ def stage_frames(folder, index, timeline, log):
     return source_size
 
 
-def stage_assets(directory, timeline, logo, log):
+def stage_assets(directory, timeline, logo, log, *, bookends=None, config_dir=None):
     assets = directory / "assets"
     frames, audio = (assets / name for name in ("frames", "audio"))
     frames.mkdir(parents=True)
@@ -184,6 +240,11 @@ def stage_assets(directory, timeline, logo, log):
             if errors:
                 raise AnalysisError("Brand logo is not a valid PNG")
             index.write(f"logo.png\t{logo[1]}\t-\n")
+        for clip in (bookends or {}).values():
+            name = clip["asset"]
+            original = local_file(config_dir / name, config_dir)
+            copy_asset(original, assets / name, clip["sha256"], MAX_BOOKEND_BYTES)
+            index.write(f"{name}\t{clip['sha256']}\t-\n")
         index.flush()
         os.fsync(index.fileno())
     for path in (frames, audio, assets, directory):
@@ -202,7 +263,11 @@ def verify_assets(directory, composition):
     fixed = {row["asset"]: row["sha256"] for row in composition["narration"]}
     if composition["branding"]["logo_sha256"]:
         fixed["logo.png"] = composition["branding"]["logo_sha256"]
-    if {p.name for p in assets.iterdir()} != {"frames", "audio"} | ({"logo.png"} if "logo.png" in fixed else set()):
+    for role, clip in composition["branding"].get("bookends", {}).items():
+        if role not in {"intro", "outro"} or clip["asset"] != f"{role}.mp4":
+            raise AnalysisError("Invalid original clip asset name")
+        fixed[clip["asset"]] = clip["sha256"]
+    if {p.name for p in assets.iterdir()} != {"frames", "audio"} | {name for name in fixed if "/" not in name}:
         raise AnalysisError("Unexpected files in render asset root")
     if {p.name for p in (assets / "audio").iterdir()} != {Path(name).name for name in fixed if name.startswith("audio/")}:
         raise AnalysisError("Unexpected render audio files")
@@ -230,7 +295,8 @@ def verify_assets(directory, composition):
             stat = path.stat()
             inode = (stat.st_dev, stat.st_ino)
             if inode not in checked:
-                limit = MAX_AUDIO_BYTES if name.startswith("audio/") else MAX_PNG_BYTES
+                limit = (MAX_AUDIO_BYTES if name.startswith("audio/") else
+                         MAX_BOOKEND_BYTES if name.endswith(".mp4") else MAX_PNG_BYTES)
                 checked[inode] = media.file_hash(path, limit)[0]
             if checked[inode] != checksum:
                 raise AnalysisError(f"Render asset checksum differs: {name}")

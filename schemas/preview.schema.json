@@ -27,7 +27,7 @@
             "required": ["id", "status", "note", "evidence"],
             "properties": {
               "id": {"enum": ["ui_readability", "framing", "annotation_accuracy", "captions", "branding",
-                              "sensitive_exposure", "pronunciation", "semantic_sync", "evidence_coverage", "audio_quality"]},
+                              "sensitive_exposure", "pronunciation", "semantic_sync", "evidence_coverage", "audio_quality", "original_bookends"]},
               "status": {"enum": ["PASS", "FAIL", "NOT RUN"]},
               "note": {"type": "string", "minLength": 1, "maxLength": 500, "pattern": "\\S"},
               "evidence": {"type": "array", "maxItems": 12, "uniqueItems": true,

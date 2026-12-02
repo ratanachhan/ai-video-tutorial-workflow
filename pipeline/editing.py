@@ -35,11 +35,16 @@ def review(plan, branding, captions, status):
              f"Plan digest: `{digest(plan)}`", "",
              "Offline fixture with synthetic test tones and no spoken narration." if plan["fixture"]
              else "Production inputs have been validated. Preview and final-render approvals are downstream.",
-             "The complete mapped source video is retained. Source audio, music and sound effects are excluded.",
+             "The complete mapped demonstration video is retained. Demonstration source audio, music and sound effects are excluded.",
              f"Intro: {branding['intro_frames']} frames. Outro: {branding['outro_frames']} frames.",
              "Review branding.json and captions.json alongside editing-plan.json before signing.",
              f"Captions: {len(captions['segments'])} approved segments in a reserved {captions['position']} band.",
              "", "## Proposed effects", ""]
+    for role, clip in branding.get("bookends", {}).items():
+        lines.append(f"- Original {role}: {clip['frames']} frames, {clip['source_size']}, "
+                     f"SHA-256 {clip['sha256']}; original unmixed audio; no captions or editing overlays.")
+    if branding.get("bookends"):
+        lines.append("Review both original clips and their boundaries in the complete preview. Re-encoding is not byte preservation.")
     for effect in plan["effects"]:
         proof = effect.get("evidence", {})
         citation = ", ".join(proof.get(key, "") for key in ("scene_id", "observation_id", "frame_id"))
@@ -86,9 +91,10 @@ def composition(plan, branding, captions, timeline, proof, source_size, index_sh
                  for i, row in enumerate(timeline["narration"])]
     silence = [[start + intro, stop + intro] for start, stop in timeline["silence"]]
     end = intro + timeline["duration_frames"]
-    if intro:
+    clips = branding.get("bookends", {})
+    if intro and "intro" not in clips:
         silence.insert(0, [0, intro])
-    if branding["outro_frames"]:
+    if branding["outro_frames"] and "outro" not in clips:
         silence.append([end, plan["output"]["duration_frames"]])
     return {"version": 1, **plan["output"], "fixture": plan["fixture"], "content_start": intro,
             "content_frames": timeline["duration_frames"], "source_duration": timeline["source"]["duration_seconds"],
@@ -212,6 +218,10 @@ def run_locked(args, timing, log):
                                                      args.config, implementation_digest())
     if logo and any(logo[0].resolve().is_relative_to(stage) for stage in (args.output_dir, args.p4_dir, args.p3_dir, args.p2_dir)):
         raise AnalysisError("Place branding assets in an independent configuration directory")
+    bookends = branding.get("bookends", {})
+    if any((args.config.resolve().parent / clip["asset"]).resolve().is_relative_to(stage)
+           for clip in bookends.values() for stage in (args.output_dir, args.p4_dir, args.p3_dir, args.p2_dir)):
+        raise AnalysisError("Place original bookends in an independent configuration directory")
     state = p2.state(root)
     if args.action == "challenge":
         planned = p2.active_path(root, state.get("attempt", {}).get("generation"), "editing-review")
@@ -237,7 +247,8 @@ def run_locked(args, timing, log):
         raise AnalysisError("No matching validated composition or one of its assets was modified")
     with tempfile.TemporaryDirectory(prefix=".assets-", dir=root) as path:
         staged = Path(path)
-        size, checksum = assets.stage_assets(staged, timeline, logo, log)
+        size, checksum = assets.stage_assets(staged, timeline, logo, log,
+                                             bookends=bookends, config_dir=args.config.resolve().parent if bookends else None)
         document = build(size, checksum)
         assets.verify_assets(staged, document)
         if media.file_hash(args.source, media.MAX_SOURCE_BYTES)[0] != bindings["source_sha256"]:

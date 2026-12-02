@@ -185,12 +185,13 @@ def audio_stats(stream, begin, end):
     return peak, round(math.sqrt(squared / count), 2) if count else 0
 
 
-def audio_qa(rows, path, stream, plan, comp, policy, video_duration, log):
+def audio_qa(rows, path, stream, plan, comp, policy, video_duration, log, generation=None):
     fps, rate, channels = plan["fps"], policy["sample_rate"], policy["channels"]
     length = round(Fraction(plan["frames"] * rate, fps))
     timeout = plan["config"]["timeout_seconds"]
     if stream is None:
-        check(rows, "audio_stream", not comp["narration"], bool(comp["narration"]), False,
+        expected_audio = bool(comp["narration"] or comp["branding"].get("bookends"))
+        check(rows, "audio_stream", not expected_audio, expected_audio, False,
               "Render the approved narration audio.")
         return
     actual_format = [stream.get("codec_name"), stream.get("sample_rate"), stream.get("channels")]
@@ -232,6 +233,48 @@ def audio_qa(rows, path, stream, plan, comp, policy, video_duration, log):
             peak, _ = audio_stats(data, a + guard, b - guard)
             check(rows, f"silence_{i}", peak <= policy["silence_peak"], policy["silence_peak"], peak,
                   "Remove unexpected audio from the intentional silence interval.", stage="P4", frames=frame_range)
+        for role, clip in comp["branding"].get("bookends", {}).items():
+            offset = 0 if role == "intro" else comp["content_start"] + comp["content_frames"]
+            first = round(Fraction(offset * rate, fps))
+            length_clip = round(Fraction(clip["frames"] * rate, fps))
+            # Compare the original decoded waveform, not just the presence of audio.
+            with tempfile.TemporaryFile() as reference:
+                stream_output(["ffmpeg", "-nostdin", "-v", "error", "-xerror", *LOCAL_MP4, "-i",
+                               str(generation / "assets" / clip["asset"]), "-map", "0:a:0", "-vn",
+                               "-f", "s16le", "-ac", str(channels), "-ar", str(rate), "-"],
+                              timeout, log, reference, (length_clip + rate) * 4)
+                available = os.fstat(reference.fileno()).st_size // 4
+                end = min(length_clip, available) - guard
+                # AAC may have a short tail. Check the interior in one-second windows,
+                # and never accept missing or substituted non-silent audio.
+                checked = failed = 0
+                for start in range(guard, end, rate):
+                    count = min(rate, end - start)
+                    if count <= 0:
+                        break
+                    reference.seek(start * 4)
+                    data.seek((first + start) * 4)
+                    expected = array.array("h", reference.read(count * 4))
+                    actual = array.array("h", data.read(count * 4))
+                    if sys.byteorder != "little":
+                        expected.byteswap()
+                        actual.byteswap()
+                    if len(expected) != len(actual):
+                        failed += 1
+                        continue
+                    energy = sum(x*x for x in expected)
+                    observed = sum(x*x for x in actual)
+                    if energy <= len(expected) * policy["speech_rms_floor"]**2:
+                        ok = observed <= len(actual) * max(policy["speech_rms_floor"], policy["silence_peak"])**2
+                    else:
+                        similarity = sum(x*y for x, y in zip(expected, actual)) / math.sqrt(energy * observed) if observed else 0
+                        ok = similarity >= .85 and .64 <= observed / energy <= 1.44
+                    checked += 1
+                    failed += not ok
+                check(rows, f"bookend_audio_{role}", checked > 0 and failed == 0,
+                      "Original decoded audio similarity >= 0.85 and bounded RMS change",
+                      {"windows": checked, "failed": failed}, "Restore the original unmixed clip audio.",
+                      stage="P5", frames=[offset, offset + clip["frames"]])
         clipped = 0
         data.seek(0)
         for block in iter(lambda: data.read(65536), b""):
@@ -311,6 +354,43 @@ def decoded_mapping(rows, path, generation, plan, comp, timeline, policy, log):
           frames=[failed, failed + 1] if failed is not None else None)
 
 
+def bookend_video_qa(rows, path, generation, plan, comp, policy, log):
+    """Compare every small decoded original-clip frame to the corresponding output frame."""
+    timeout = plan["config"]["timeout_seconds"]
+    stride = THUMB_WIDTH * THUMB_HEIGHT
+    for role, clip in comp["branding"].get("bookends", {}).items():
+        start = 0 if role == "intro" else comp["content_start"] + comp["content_frames"]
+        stop = start + clip["frames"]
+        size = clip["source_size"]
+        scale = min(Fraction(plan["width"], size[0]), Fraction(plan["height"], size[1]))
+        w, h = (max(2, round(side * scale)) for side in size)
+        x, y = (plan["width"] - w) // 2, (plan["height"] - h) // 2
+        thumb = f"scale={THUMB_WIDTH}:{THUMB_HEIGHT},format=gray"
+        fit = f"scale={w}:{h},pad={plan['width']}:{plan['height']}:{x}:{y}:black,{thumb}"
+        with tempfile.TemporaryFile() as expected, tempfile.TemporaryFile() as actual:
+            for source, filters, target in (
+                    (generation / "assets" / clip["asset"], fit, expected),
+                    (path, f"select='between(n,{start},{stop - 1})',{thumb}", actual)):
+                stream_output(["ffmpeg", "-nostdin", "-v", "error", "-xerror", *LOCAL_MP4, "-i", str(source),
+                               "-an", "-vf", filters, "-fps_mode", "passthrough", "-threads", "1",
+                               "-f", "rawvideo", "-"], timeout, log, target, stride * clip["frames"])
+            count = failed = 0
+            worst = 0.0
+            for index in range(clip["frames"]):
+                a, b = expected.read(stride), actual.read(stride)
+                if len(a) != stride or len(b) != stride:
+                    break
+                count += 1
+                delta = sum(abs(x-y) for x, y in zip(a, b)) / stride
+                worst = max(worst, delta)
+                failed += delta > policy["source_mean_luma_delta"]
+            check(rows, f"bookend_video_{role}", count == clip["frames"] and not failed,
+                  {"frames": clip["frames"], "max_mean_luma_delta": policy["source_mean_luma_delta"]},
+                  {"frames": count, "failed": failed, "worst_delta": round(worst, 3)},
+                  "Restore the original clip frames, aspect ratio and ordering.",
+                  stage="P5", frames=[start, stop])
+
+
 def analyze(path, plan, comp, timeline, generation, source, policy, log):
     rows = []
     timeout = plan["config"]["timeout_seconds"]
@@ -329,9 +409,10 @@ def analyze(path, plan, comp, timeline, generation, source, policy, log):
               str(Fraction(plan["frames"], plan["fps"])), str(container_duration), "Render the complete planned duration.")
         if valid:
             duration = video_qa(rows, path, video[0], plan, comp, timeline, policy, log)
-            audio_qa(rows, path, audio[0] if audio else None, plan, comp, policy, duration, log)
+            audio_qa(rows, path, audio[0] if audio else None, plan, comp, policy, duration, log, generation)
             if not any(row["blocks_approval"] for row in rows):
                 decoded_mapping(rows, path, generation, plan, comp, timeline, policy, log)
+                bookend_video_qa(rows, path, generation, plan, comp, policy, log)
     except (AnalysisError, KeyError, ValueError, ZeroDivisionError, OSError) as exc:
         log.write((str(exc) + "\n").encode())
         check(rows, "complete_decode", False, "decodable MP4, video and audio", "see local diagnostic log",

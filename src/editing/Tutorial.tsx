@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, Audio, Img, Sequence, staticFile, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, staticFile, useCurrentFrame} from 'remotion';
 import {camera, clamp, contains, envelope, fit, intersection, project, regions, wrapCaption} from './geometry';
 import type {Box, Branding, Card, Caption, Effect, TutorialProps} from './types';
 
@@ -100,10 +100,12 @@ export function TitleCard({card, brand, width, height, fixture}: {card: Card; br
   </AbsoluteFill>;
 }
 
-export const Tutorial: React.FC<TutorialProps> = (props) => {
+const TutorialBody: React.FC<TutorialProps> = (props) => {
   const frame = useCurrentFrame();
   const {branding, captions, content_start, content_frames, width, height} = props;
   const local = frame - content_start;
+  if (local < 0 && branding.bookends?.intro) return null;
+  if (local >= content_frames && branding.bookends?.outro) return null;
   if (local < 0 && branding.intro) return <TitleCard card={branding.intro} brand={branding} width={width} height={height} fixture={props.fixture} />;
   if (local >= content_frames && branding.outro) return <TitleCard card={branding.outro} brand={branding} width={width} height={height} fixture={props.fixture} />;
   const areas = regions(props);
@@ -135,5 +137,21 @@ export const Tutorial: React.FC<TutorialProps> = (props) => {
       durationInFrames={row.frames[1] - row.frames[0]}>
       <Audio src={staticFile(`audio/${index}.wav`)} />
     </Sequence>)}
+  </AbsoluteFill>;
+};
+
+// Original bookends are independent sequences, without demonstration captions or effects.
+// Always mount both sequences so Remotion can collect their original audio tracks.
+export const Tutorial: React.FC<TutorialProps> = (props) => {
+  const intro = props.branding.bookends?.intro;
+  const outro = props.branding.bookends?.outro;
+  return <AbsoluteFill style={{backgroundColor: '#000'}}>
+    <TutorialBody {...props} />
+    {intro && <Sequence from={0} durationInFrames={intro.frames}>
+      <OffthreadVideo src={staticFile(intro.asset)} volume={1} style={{width: '100%', height: '100%', objectFit: 'contain'}} />
+    </Sequence>}
+    {outro && <Sequence from={props.content_start + props.content_frames} durationInFrames={outro.frames}>
+      <OffthreadVideo src={staticFile(outro.asset)} volume={1} style={{width: '100%', height: '100%', objectFit: 'contain'}} />
+    </Sequence>}
   </AbsoluteFill>;
 };

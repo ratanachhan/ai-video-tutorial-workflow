@@ -181,6 +181,14 @@ def feedback_for(path, plan, report, evidence, comp):
     seen = set()
     valid_visual = {image["id"] for image in evidence["images"]}
     valid_audio = {f"audio:{row['id']}" for row in comp["narration"]}
+    bookends = comp["branding"].get("bookends", {})
+    # Distinct evidence IDs avoid collisions with narration segment IDs.
+    bookend_audio = {f"audio:bookend-{role}" for role in bookends}
+    if valid_audio & bookend_audio:
+        raise AnalysisError("Reserved bookend audio evidence ID conflicts with narration")
+    valid_audio |= bookend_audio
+    if not bookends and any(note["id"] == "original_bookends" for note in feedback["checks"]):
+        raise AnalysisError("No original bookends are present to review")
     for note in feedback["checks"]:
         key = note["id"]
         refs = set(note["evidence"])
@@ -188,6 +196,14 @@ def feedback_for(path, plan, report, evidence, comp):
             raise AnalysisError("Review checks use duplicate IDs or unverifiable evidence references.")
         if plan["fixture"] and key in SOUND_CHECKS and note["status"] != "NOT RUN":
             raise AnalysisError("Synthetic tones cannot verify qualitative narration or semantic sync.")
+        if key == "original_bookends" and note["status"] == "PASS":
+            if not bookends or not bookend_audio <= refs:
+                raise AnalysisError("Original bookend review requires both original audio and relevant visual evidence")
+            for role, clip in bookends.items():
+                start = 0 if role == "intro" else comp["content_start"] + comp["content_frames"]
+                if not any(image["id"] in refs and start <= int(image["id"].split("-")[-1]) < start + clip["frames"]
+                           for image in evidence["images"]):
+                    raise AnalysisError("Review each original bookend using a cited frame within its window")
         if note["status"] == "PASS":
             needed = valid_audio if key in SOUND_CHECKS else valid_visual
             if not refs & needed or (key == "semantic_sync" and not refs & valid_visual):
@@ -197,6 +213,8 @@ def feedback_for(path, plan, report, evidence, comp):
         if report["status"] != "PASS" or any(row["blocks_approval"] for row in report["findings"]):
             raise AnalysisError("Mandatory technical findings block preview approval.")
         required = set(ROUTES) - (SOUND_CHECKS if plan["fixture"] else set())
+        if bookends:
+            required.add("original_bookends")
         passed = {row["id"] for row in feedback["checks"] if row["status"] == "PASS"}
         if passed != required:
             raise AnalysisError("Approval requires independently reviewed PASS results for all applicable qualitative checks.")
