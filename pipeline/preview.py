@@ -171,9 +171,10 @@ def markdown(report, evidence):
     return "\n".join(lines) + "\n"
 
 
-def pending_feedback():
+def pending_feedback(comp=None):
+    keys = [*ROUTES, *(["original_bookends"] if (comp or {}).get("branding", {}).get("bookends") else [])]
     return {"version": 1, "decision": "pending", "checks": [
-        {"id": key, "status": "NOT RUN", "note": "Independent review pending.", "evidence": []} for key in ROUTES]}
+        {"id": key, "status": "NOT RUN", "note": "Independent review pending.", "evidence": []} for key in keys]}
 
 
 def feedback_for(path, plan, report, evidence, comp):
@@ -181,11 +182,12 @@ def feedback_for(path, plan, report, evidence, comp):
     seen = set()
     valid_visual = {image["id"] for image in evidence["images"]}
     valid_audio = {f"audio:{row['id']}" for row in comp["narration"]}
-    bookends = comp["branding"].get("bookends", {})
+    bookends = comp.get("branding", {}).get("bookends", {})
     # Distinct evidence IDs avoid collisions with narration segment IDs.
     bookend_audio = {f"audio:bookend-{role}" for role in bookends}
     if valid_audio & bookend_audio:
         raise AnalysisError("Reserved bookend audio evidence ID conflicts with narration")
+    narration_audio = set(valid_audio)
     valid_audio |= bookend_audio
     if not bookends and any(note["id"] == "original_bookends" for note in feedback["checks"]):
         raise AnalysisError("No original bookends are present to review")
@@ -205,7 +207,7 @@ def feedback_for(path, plan, report, evidence, comp):
                            for image in evidence["images"]):
                     raise AnalysisError("Review each original bookend using a cited frame within its window")
         if note["status"] == "PASS":
-            needed = valid_audio if key in SOUND_CHECKS else valid_visual
+            needed = narration_audio if key in SOUND_CHECKS else valid_visual
             if not refs & needed or (key == "semantic_sync" and not refs & valid_visual):
                 raise AnalysisError("A qualitative PASS requires the relevant reviewed evidence.")
         seen.add(key)
@@ -255,7 +257,7 @@ def routes(rows, feedback=None):
     notes = [row for row in rows if row["status"] in ("FAIL", "REVIEW")]
     if feedback and feedback["decision"] != "pending":
         notes.extend(qa.finding(row["id"], "qualitative", "FAIL", "independently reviewed",
-                                row["note"], row["note"], stage=ROUTES[row["id"]], evidence=row["evidence"])
+                                row["note"], row["note"], stage="P5" if row["id"] == "original_bookends" else ROUTES[row["id"]], evidence=row["evidence"])
                      for row in feedback["checks"] if row["status"] == "FAIL")
     by_stage = {}
     for row in notes:
@@ -314,7 +316,7 @@ def run_locked(args, root, generation, comp, timeline, scenes, plan, browser, po
                 raise AnalysisError(str(exc)) from exc
             files = {"preview-plan.json": plan, "preview-manifest.json": preview_manifest(plan, report, evidence),
                      "quality-report.json": report, "quality-review.md": markdown(report, evidence),
-                     "review-feedback.json": pending_feedback(), "review-frames.json": evidence}
+                     "review-feedback.json": pending_feedback(comp), "review-frames.json": evidence}
             saved = publish(root, state, "published", "preview", files, (output, plan["config"]["max_output_bytes"]))
             return inspect(saved, False)
     if args.action == "route" and args.attempt:

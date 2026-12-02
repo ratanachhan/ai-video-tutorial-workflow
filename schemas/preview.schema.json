@@ -21,7 +21,7 @@
         "version": {"const": 1},
         "decision": {"enum": ["approve", "reject", "revision_requested"]},
         "checks": {
-          "type": "array", "maxItems": 10,
+          "type": "array", "maxItems": 11,
           "items": {
             "type": "object", "additionalProperties": false,
             "required": ["id", "status", "note", "evidence"],

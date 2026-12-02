@@ -53,6 +53,12 @@ class EditingClockTests(unittest.TestCase):
         self.assertEqual(plan["output"]["duration_frames"], 77)
         self.assertTrue(plan["approval_required"])
 
+    def test_bookend_configuration_rejects_arbitrary_paths(self):
+        for name in ("../intro.mp4", "/tmp/intro.mp4", "https://example.org/intro.mp4", "other.mp4"):
+            with self.assertRaises(p1.AnalysisError):
+                editing_plan.validate({"bookends": {"intro": name}}, "input")
+        editing_plan.validate({"bookends": {"intro": "intro.mp4", "outro": "outro.mp4"}}, "input")
+
     def test_edit_schema_and_untrusted_paths(self):
         Draft202012Validator.check_schema(p1.read_json(editing_plan.SCHEMA))
         for settings in ({"branding": {"logo": "../private.png"}}, {"source_audio": "mix"},

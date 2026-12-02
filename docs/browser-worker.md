@@ -74,3 +74,7 @@ P7 does not issue paid provider requests; it can use imported manual narration o
 ## Response format
 
 Keep everyday responses short: **Stage/status; completed work; downloadable artifacts; pending decision; next action.** Include relevant usage and costs when observed, or state unavailable. No routine implementation prompt, repeated roadmap, or mandatory paste-back into a separate chat. Ask only for input genuinely necessary to proceed. Stop when an independent signature, spending decision, unresolved evidence, unsupported operation or budget limit requires human action.
+
+## Original opening and closing clips
+
+When the project requests original introduction and summary, use the P8.1 `bookends` configuration and authorized private `intro.mp4` / `outro.mp4` input slots described in README.md. Retain existing narration, timing, effects and caption decisions, reissue the V6 challenge for the assembled plan, and review the complete V7 preview with original audio before V8. Do not append clips after approval. If source FPS or media properties are unsupported, report the exact conflict and obtain a separately reviewed conversion decision; never silently change an original. Existing source files remain unchanged. This candidate requires runtime qualification before production acceptance.

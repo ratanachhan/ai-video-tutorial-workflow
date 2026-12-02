@@ -65,6 +65,31 @@ class PreviewContracts(unittest.TestCase):
             with self.assertRaisesRegex(media.AnalysisError, "Synthetic tones"):
                 p6.feedback_for(path, plan, {"status": "PASS", "findings": []}, evidence, comp)
 
+    def test_original_bookend_review_is_required_and_routes_to_editing(self):
+        comp = {"narration": [], "content_start": 24, "content_frames": 48,
+                "branding": {"bookends": {"intro": {"frames": 24}, "outro": {"frames": 24}}}}
+        evidence = {"images": [{"id": "frame-00000000"}, {"id": "frame-00000072"}]}
+        plan, report = {"fixture": True}, {"status": "PASS", "findings": []}
+        feedback = {"version": 1, "decision": "approve", "checks": [
+            {"id": key, "status": "PASS", "note": "Synthetic visual evidence.",
+             "evidence": ["frame-00000000"]} for key in p6.ROUTES if key not in p6.SOUND_CHECKS]}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "feedback.json"
+            path.write_bytes(p2.json_bytes(feedback))
+            with self.assertRaisesRegex(media.AnalysisError, "all applicable"):
+                p6.feedback_for(path, plan, report, evidence, comp)
+            note = {"id": "original_bookends", "status": "PASS", "note": "Both clips reviewed.",
+                    "evidence": ["frame-00000000", "audio:bookend-intro", "audio:bookend-outro"]}
+            feedback["checks"].append(note)
+            path.write_bytes(p2.json_bytes(feedback))
+            with self.assertRaisesRegex(media.AnalysisError, "within its window"):
+                p6.feedback_for(path, plan, report, evidence, comp)
+            note["evidence"].append("frame-00000072")
+            path.write_bytes(p2.json_bytes(feedback))
+            self.assertEqual(p6.feedback_for(path, plan, report, evidence, comp), feedback)
+            note["status"] = "FAIL"
+            self.assertEqual(p6.routes([], feedback)[0]["stage"], "P5")
+
     def test_scope_includes_exact_preview_report_and_feedback(self):
         plan = {"fixture": True, "bindings": dict.fromkeys(("timeline_sha256", "composition_sha256",
                 "editing_plan_sha256", "script_sha256", "narration_approval_sha256", "audio_sha256"), "x")}
@@ -169,6 +194,58 @@ class PreviewTrial(unittest.TestCase):
                 "--timeline-config", str(self.config), "--chromium", os.environ.get("P6_CHROMIUM", "/usr/bin/chromium"),
                 *(translation.get(value, value) for value in self.timing), *self.edits, *extra, action, *sub]
         return p6.execute(p6.parser().parse_args(args))
+
+    @unittest.skipUnless(os.environ.get("P8_ASSEMBLY_SMOKE") == "1", "Requires local Chromium assembly trial")
+    def test_original_bookends_full_preview_and_defects(self):
+        self.prepare()
+        for role, color, hz in (("intro", "red", 440), ("outro", "green", 660)):
+            subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
+                            f"color=c={color}:s=320x240:r=24:d=2", "-f", "lavfi", "-i",
+                            f"sine=frequency={hz}:sample_rate=48000:duration=2",
+                            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-threads", "1",
+                            "-c:a", "aac", "-ac", "2", "-t", "2", str(self.root / f"{role}.mp4")],
+                           check=True, capture_output=True, timeout=30)
+        self.editor.write_bytes(p2.json_bytes({"bookends": {"intro": "intro.mp4", "outro": "outro.mp4"}}))
+        self.assertEqual(self.run_editing("plan")["status"], "AWAITING_APPROVAL")
+        record = self.run_editing("challenge", sub=["--reviewer", "fixture@example.com"])
+        approval = self.root / "assembly-record.json"
+        approval.write_bytes(p2.json_bytes(record))
+        subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(self.root / "test-key"),
+                        "-n", "video-tutorial-editing-fixture", str(approval)], check=True, capture_output=True)
+        self.edits = ["--editing-approval", str(approval), "--editing-signature", str(approval) + ".sig"]
+        generation = Path(self.run_editing("publish", self.edits)["generation"])
+        comp = p6.read(generation / "composition.json")
+        self.assertEqual(comp["content_start"], 48)
+        self.assertEqual(comp["duration_frames"], comp["content_frames"] + 96)
+        self.assertTrue(all(a >= 48 and b <= 48 + comp["content_frames"] for a, b in comp["silence"]))
+        self.target = self.root / "assembly-preview"
+        self.settings = self.root / "assembly-preview.json"
+        self.settings.write_text('{"max_height":180,"max_review_frames":12,"timeout_seconds":180}')
+        result = self.call("render")
+        report = p6.read(Path(result["generation"]) / "quality-report.json")
+        self.assertEqual(result["status"], "PASS", report)
+        status = {row["id"]: row["status"] for row in report["findings"]}
+        for role in ("intro", "outro"):
+            self.assertEqual(status[f"bookend_video_{role}"], "PASS")
+            self.assertEqual(status[f"bookend_audio_{role}"], "PASS")
+            self.assertEqual(p2.file_sha(self.root / f"{role}.mp4"), p2.file_sha(generation / "assets" / f"{role}.mp4"))
+        # A technically valid but wrong soundtrack must fail the original audio comparison.
+        folder = Path(result["generation"])
+        muted = self.root / "muted.mp4"
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(folder / "preview.mp4"),
+                        "-c:v", "copy", "-af", "volume=0", "-c:a", "aac", str(muted)],
+                       check=True, capture_output=True, timeout=60)
+        plan = p6.read(folder / "preview-plan.json")
+        timeline = p6.read(self.timeline_generation / "timeline.json")
+        with tempfile.TemporaryFile() as log:
+            checked = qa.analyze(muted, plan, comp, timeline, generation, self.source, media.read_json(qa.POLICY), log)
+        self.assertEqual(checked["status"], "FAIL")
+        self.assertTrue(any(row["id"] == "bookend_audio_intro" and row["status"] == "FAIL" for row in checked["findings"]))
+        # Changing the staged clip invalidates the composition.
+        clip = generation / "assets/intro.mp4"
+        clip.write_bytes(clip.read_bytes() + b"changed")
+        with self.assertRaises(media.AnalysisError):
+            self.run_editing("validate", self.edits)
 
     @unittest.skipUnless(os.environ.get("P6_SMOKE") == "1", "Run with P6_SMOKE=1 for the full preview trial")
     def test_synthetic_preview_technical_qa_approval_and_recovery(self):

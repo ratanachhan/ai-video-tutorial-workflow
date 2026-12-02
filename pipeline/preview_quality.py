@@ -190,7 +190,7 @@ def audio_qa(rows, path, stream, plan, comp, policy, video_duration, log, genera
     length = round(Fraction(plan["frames"] * rate, fps))
     timeout = plan["config"]["timeout_seconds"]
     if stream is None:
-        expected_audio = bool(comp["narration"] or comp["branding"].get("bookends"))
+        expected_audio = bool(comp["narration"] or comp.get("branding", {}).get("bookends"))
         check(rows, "audio_stream", not expected_audio, expected_audio, False,
               "Render the approved narration audio.")
         return
@@ -233,7 +233,7 @@ def audio_qa(rows, path, stream, plan, comp, policy, video_duration, log, genera
             peak, _ = audio_stats(data, a + guard, b - guard)
             check(rows, f"silence_{i}", peak <= policy["silence_peak"], policy["silence_peak"], peak,
                   "Remove unexpected audio from the intentional silence interval.", stage="P4", frames=frame_range)
-        for role, clip in comp["branding"].get("bookends", {}).items():
+        for role, clip in comp.get("branding", {}).get("bookends", {}).items():
             offset = 0 if role == "intro" else comp["content_start"] + comp["content_frames"]
             first = round(Fraction(offset * rate, fps))
             length_clip = round(Fraction(clip["frames"] * rate, fps))
@@ -358,7 +358,7 @@ def bookend_video_qa(rows, path, generation, plan, comp, policy, log):
     """Compare every small decoded original-clip frame to the corresponding output frame."""
     timeout = plan["config"]["timeout_seconds"]
     stride = THUMB_WIDTH * THUMB_HEIGHT
-    for role, clip in comp["branding"].get("bookends", {}).items():
+    for role, clip in comp.get("branding", {}).get("bookends", {}).items():
         start = 0 if role == "intro" else comp["content_start"] + comp["content_frames"]
         stop = start + clip["frames"]
         size = clip["source_size"]

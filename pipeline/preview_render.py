@@ -103,7 +103,7 @@ def candidates(comp, timeline, scenes, report):
 
     add(0, 0, "beginning")
     add(total - 1, 0, "ending")
-    for role, clip in comp["branding"].get("bookends", {}).items():
+    for role, clip in comp.get("branding", {}).get("bookends", {}).items():
         start = 0 if role == "intro" else intro + comp["content_frames"]
         span([start, start + clip["frames"]], 0, 0, f"original_{role}")
     for row in timeline["video"]:
