@@ -164,3 +164,58 @@ voice generate --live --spend-signers "$spending_trust" \
 - A failed run leaves the previous active audio manifest available. Keep the output directory, original responses and logs private and outside version control.
 
 Run `python3 -m unittest discover -s tests` and `npm run typecheck` for offline regression checks. Offline tests use synthetic audio, manual fixtures and mocked transports.
+
+## P4 timeline synchronization
+
+P4 verifies the active P1 evidence, the P2 narration and its independent approval, and the active P3 manifest and voice plan. It checks and decodes the local audio files. It verifies the source fingerprint and never writes the recording. All timing is computed in Python using exact rational seconds and integer output frames.
+
+```sh
+timeline() {
+  python3 -m pipeline.timeline_sync \
+    --source "$recording" --manifest "$p1_manifest" \
+    --p2-dir "$p2_output" --p3-dir "$p3_output" --voice-plan "$voice_plan" \
+    --output-dir "$p4_output" --signers "$trusted_signers" "$@"
+}
+timeline plan
+timeline dry-run
+timeline conflicts
+timeline publish
+timeline validate
+timeline recover
+```
+
+Use the `voice_plan` path printed by the P3 audio run. Keep working artifacts in ignored project directories. Supply optional `--config` and `--force` before the action. Planning, dry-run and conflict inspection generate proposed artifacts. Publication activates only a validated timeline, while validation checks the current inputs against the existing activation. Recover reruns validation and reuses a matching bundle or publishes a fresh one. The CLI exits 2 for a blocked plan and 1 for invalid inputs or execution failures.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `fps`, `width`, `height` | Production config | Integer frame rate and composition dimensions |
+| `use_scene_gap` | `false` | Permit use of eligible time within the approved scene, bounded by the next narration and other scenes |
+| `adjustments` | `{}` | Map segment IDs to `hold`, `slow`, or `either` to allow reviewable proposals |
+| `max_hold_frames` | 30 | Maximum extra output frames for a hold |
+| `min_rate` | `"9/10"` | Lowest permitted rational slowdown rate, at least `"4/5"` |
+| `timeout_seconds` | 120 | Per local media command |
+
+P4 preserves original playback timing by default. When a clip is too long, the planner can use eligible scene time if configured. A hold or a slowdown requires at least eight consecutive identical decoded frames around the candidate boundary. Slowdowns apply to at most the quarter-second before that boundary. Both changes require separate human approval. Motion, inadequate evidence, and unresolved timing block publication. Fix affected segments in P2 and P3.
+
+The reviewer first examines `timeline-review.md` and the source around the proposed edit. To sign an exact current, resolvable plan, use the existing independently managed trust file and the timeline namespace.
+
+```sh
+timeline challenge --reviewer reviewer@example.com > "$record"
+ssh-keygen -Y sign -f "$reviewer_private_key" -n video-tutorial-timeline "$record"
+timeline --approval-record "$record" --signature "$record.sig" publish
+timeline --approval-record "$record" --signature "$record.sig" validate
+```
+
+The signature binds the exact plan, original source, evidence, narration approval, audio manifest, voice plan, configuration and implementation. Updating a dependency invalidates it. For explicitly marked synthetic fixtures, use `--fixture-approval` and the separate `video-tutorial-timeline-fixture` signature namespace. Synthetic tones are never marked as spoken narration or production-ready.
+
+| Artifact | Contents |
+| --- | --- |
+| `timeline-plan.json` | Stable segment IDs, the rational source and output mapping, proposed timing changes and fingerprints |
+| `timing-conflicts.json` | Conflicts, affected segments, severity, resolution and corrective action |
+| `timeline-review.md` | Timing and source coverage summary for independent review |
+| `timeline-report.json` | Proposed, blocked, approved or validated status, approval binding and operation counts |
+| `timeline.json` | Published, validated mapping, separate video and narration tracks, and explicit intentional silence |
+
+The [timeline schema](schemas/timeline.schema.json) retains the legacy segment shape. Frame ranges are half-open. Each boundary is the ceiling of its cumulative exact presentation time at the output fps. Audio start positions are snapped to that grid once, and audio length comes from exact normalized sample counts. Variable-rate sources use the source presentation clock. The video track retains the entire source time interval in order, and the original audio is excluded from the narration-only composition. Downsampling can omit individual source frames, so brief UI actions still require review at the target fps.
+
+Each activation uses the existing atomic publication and state switch. A failed or interrupted attempt leaves the last complete generation intact. Cached artifacts are reused only after the upstream bindings and expected artifact hashes are verified. Local verification uses `python3 -m unittest discover -s tests -v` and `npm run typecheck`. The fixture generates variable-rate footage and synthetic tones offline.

@@ -42,3 +42,7 @@ Run `finalize` before requesting human review. Present the review with cited scr
 ## P3 voice production
 
 For V4, read [P3 voice production](references/voice-production.md). This section is separate from the P2 semantic prompt.
+
+## P4 timeline synchronization
+
+For V5, plan against the active P1–P3 artifacts with the P4 CLI in README.md. Preserve timing by default. Propose edits only with verified local source evidence and require an independent signature over the exact plan. Report unresolved conflicts for targeted P2/P3 corrections. Keep synthetic tones separate from real narration and stop at the validated timeline.

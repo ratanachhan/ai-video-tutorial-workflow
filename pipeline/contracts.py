@@ -8,7 +8,7 @@ def digest(value):
 
 def approval_matches(approval, artifact, kind):
     return (isinstance(approval, dict)
-            and kind in ("script", "preview")
+            and kind in ("script", "preview", "timeline")
             and approval.get("kind") == kind
             and approval.get("decision") == "approved"
             and isinstance(approval.get("reviewer"), str)

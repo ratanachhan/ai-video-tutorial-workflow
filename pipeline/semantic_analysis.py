@@ -365,22 +365,24 @@ def approval_artifact(root, current, context):
     }
 
 
-def approval_record(reviewer, artifact):
+def approval_record(reviewer, artifact, *, kind="script", validator=None):
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.@+-]{0,99}", reviewer):
         raise AnalysisError("Reviewer must be a single allowed-signers principal")
-    return validate({"kind": "script", "decision": "approved", "reviewer": reviewer,
-                     "artifact_sha256": digest(artifact)}, "p1:approval")
+    record = {"kind": kind, "decision": "approved", "reviewer": reviewer,
+              "artifact_sha256": digest(artifact)}
+    return validator(record) if validator else validate(record, "p1:approval")
 
 
-def verify_signature(record, artifact, allowed_signers, signature):
-    if not approval_matches(record, artifact, "script"):
-        raise AnalysisError("Approval does not match the current narration and evidence")
+def verify_signature(record, artifact, allowed_signers, signature, *, kind="script", namespace=NAMESPACE):
+    if not approval_matches(record, artifact, kind):
+        raise AnalysisError("Approval does not match the current narration and evidence" if kind == "script"
+                            else "Approval does not match the current timeline plan")
     file_sha(allowed_signers)
     file_sha(signature, 8192)
     try:
         result = subprocess.run([
             "ssh-keygen", "-Y", "verify", "-f", str(allowed_signers.resolve()),
-            "-I", record["reviewer"], "-n", NAMESPACE, "-s", str(signature.resolve()),
+            "-I", record["reviewer"], "-n", namespace, "-s", str(signature.resolve()),
         ], input=json_bytes(record), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             timeout=10, check=False)
     except (OSError, subprocess.TimeoutExpired) as exc:

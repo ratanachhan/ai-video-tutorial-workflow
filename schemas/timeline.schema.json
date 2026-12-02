@@ -1,29 +1,758 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "type": "object",
-  "additionalProperties": false,
-  "properties": {
-    "scene_id": {
-      "type": "string",
-      "minLength": 1
+  "oneOf": [
+    {
+      "$ref": "#/$defs/legacy_segment"
     },
-    "start_frame": {
-      "type": "integer",
-      "minimum": 0
+    {
+      "$ref": "#/$defs/plan"
     },
-    "duration_frames": {
-      "type": "integer",
-      "minimum": 1
-    },
-    "audio_path": {
-      "type": "string",
-      "minLength": 1
+    {
+      "$ref": "#/$defs/timeline"
     }
-  },
-  "required": [
-    "scene_id",
-    "start_frame",
-    "duration_frames",
-    "audio_path"
-  ]
+  ],
+  "$defs": {
+    "legacy_segment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scene_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "start_frame": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duration_frames": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "audio_path": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "scene_id",
+        "start_frame",
+        "duration_frames",
+        "audio_path"
+      ]
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "time": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,29})(/[1-9][0-9]{0,29})?$"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$"
+    },
+    "frames": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "Half-open interval [start_frame, end_frame)."
+    },
+    "config": {
+      "type": "object",
+      "properties": {
+        "fps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 120
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8192
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8192
+        },
+        "use_scene_gap": {
+          "type": "boolean"
+        },
+        "adjustments": {
+          "type": "object",
+          "maxProperties": 48,
+          "propertyNames": {
+            "$ref": "#/$defs/id"
+          },
+          "additionalProperties": {
+            "enum": [
+              "hold",
+              "slow",
+              "either"
+            ]
+          }
+        },
+        "max_hold_frames": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 240
+        },
+        "min_rate": {
+          "$ref": "#/$defs/time"
+        },
+        "timeout_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600
+        }
+      },
+      "required": [
+        "fps",
+        "width",
+        "height",
+        "use_scene_gap",
+        "adjustments",
+        "max_hold_frames",
+        "min_rate",
+        "timeout_seconds"
+      ],
+      "additionalProperties": false
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "stream_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "start_pts": {
+          "type": "integer"
+        },
+        "time_base": {
+          "$ref": "#/$defs/time"
+        },
+        "average_fps": {
+          "type": "string",
+          "minLength": 1
+        },
+        "duration_seconds": {
+          "$ref": "#/$defs/time"
+        }
+      },
+      "required": [
+        "path",
+        "stream_index",
+        "start_pts",
+        "time_base",
+        "average_fps",
+        "duration_seconds"
+      ],
+      "additionalProperties": false
+    },
+    "frame_evidence": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "consecutive_decoded_sha256"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha"
+        },
+        "hold_frame_seconds": {
+          "$ref": "#/$defs/time"
+        },
+        "verified_seconds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/time"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "decoded_frames": {
+          "type": "integer",
+          "minimum": 8
+        }
+      },
+      "required": [
+        "method",
+        "sha256",
+        "hold_frame_seconds",
+        "verified_seconds",
+        "decoded_frames"
+      ],
+      "additionalProperties": false
+    },
+    "approval": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "timeline"
+        },
+        "decision": {
+          "const": "approved"
+        },
+        "reviewer": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "artifact_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "decision",
+        "reviewer",
+        "artifact_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "approval_proof": {
+      "type": "object",
+      "properties": {
+        "record": {
+          "$ref": "#/$defs/approval"
+        },
+        "signature_sha256": {
+          "$ref": "#/$defs/sha"
+        }
+      },
+      "required": [
+        "record",
+        "signature_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "conflict": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/id"
+        },
+        "segment_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resolution": {
+          "enum": [
+            "unresolved",
+            "resolved",
+            "approval_required",
+            "approved"
+          ]
+        },
+        "severity": {
+          "enum": [
+            "error",
+            "warning"
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "segment_id",
+        "detail",
+        "resolution",
+        "severity"
+      ],
+      "additionalProperties": false
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/conflict"
+      }
+    },
+    "video": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "enum": [
+            "source",
+            "hold",
+            "slow"
+          ]
+        },
+        "source_seconds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/time"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "output_seconds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/time"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "frames": {
+          "$ref": "#/$defs/frames"
+        },
+        "rate": {
+          "$ref": "#/$defs/time"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/frame_evidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "source_seconds",
+        "output_seconds",
+        "frames",
+        "rate",
+        "evidence"
+      ],
+      "additionalProperties": false
+    },
+    "narration": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "scene_id": {
+          "$ref": "#/$defs/id"
+        },
+        "frames": {
+          "$ref": "#/$defs/frames"
+        },
+        "approved_source_seconds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/time"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "placement_boundary_seconds": {
+          "$ref": "#/$defs/time"
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "observation_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha"
+        },
+        "samples": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sample_rate": {
+          "const": 48000
+        },
+        "spoken_narration": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "scene_id",
+        "frames",
+        "approved_source_seconds",
+        "placement_boundary_seconds",
+        "evidence_ids",
+        "observation_ids",
+        "path",
+        "sha256",
+        "samples",
+        "sample_rate",
+        "spoken_narration"
+      ],
+      "additionalProperties": false
+    },
+    "adjustment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "enum": [
+            "hold",
+            "slow"
+          ]
+        },
+        "start": {
+          "$ref": "#/$defs/time"
+        },
+        "end": {
+          "$ref": "#/$defs/time"
+        },
+        "extra": {
+          "$ref": "#/$defs/time"
+        },
+        "rate": {
+          "$ref": "#/$defs/time"
+        },
+        "evidence": {
+          "$ref": "#/$defs/frame_evidence"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "start",
+        "end",
+        "extra",
+        "rate",
+        "evidence"
+      ],
+      "additionalProperties": false
+    },
+    "bindings": {
+      "type": "object",
+      "properties": {
+        "source_sha256": {
+          "$ref": "#/$defs/sha"
+        },
+        "media_sha256": {
+          "$ref": "#/$defs/sha"
+        },
+        "evidence_sha256": {
+          "$ref": "#/$defs/sha"
+        },
+        "context_sha256": {
+          "$ref": "#/$defs/sha"
+        },
+        "scenes_sha256": {
+          "$ref": "#/$defs/sha"
+        },
+        "script_sha256": {
+          "$ref": "#/$defs/sha"
+        },
+        "narration_approval_sha256": {
+          "$ref": "#/$defs/sha"
+        },
+        "audio_sha256": {
+          "$ref": "#/$defs/sha"
+        },
+        "voice_plan_sha256": {
+          "$ref": "#/$defs/sha"
+        },
+        "voice_config_sha256": {
+          "$ref": "#/$defs/sha"
+        },
+        "config_sha256": {
+          "$ref": "#/$defs/sha"
+        },
+        "contract_sha256": {
+          "$ref": "#/$defs/sha"
+        },
+        "implementation_sha256": {
+          "$ref": "#/$defs/sha"
+        }
+      },
+      "required": [
+        "source_sha256",
+        "media_sha256",
+        "evidence_sha256",
+        "context_sha256",
+        "scenes_sha256",
+        "script_sha256",
+        "narration_approval_sha256",
+        "audio_sha256",
+        "voice_plan_sha256",
+        "voice_config_sha256",
+        "config_sha256",
+        "contract_sha256",
+        "implementation_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "plan": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "algorithm": {
+          "const": "p4-rational-clock-v1"
+        },
+        "fixture": {
+          "type": "boolean"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "source_audio": {
+          "const": "excluded"
+        },
+        "interval_end": {
+          "const": "exclusive"
+        },
+        "config": {
+          "$ref": "#/$defs/config"
+        },
+        "bindings": {
+          "$ref": "#/$defs/bindings"
+        },
+        "video": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/video"
+          }
+        },
+        "narration": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/narration"
+          }
+        },
+        "silence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/frames"
+          }
+        },
+        "adjustments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/adjustment"
+          }
+        },
+        "conflicts": {
+          "$ref": "#/$defs/conflicts"
+        },
+        "duration_frames": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "status": {
+          "const": "PROPOSED"
+        }
+      },
+      "required": [
+        "version",
+        "algorithm",
+        "fixture",
+        "source",
+        "source_audio",
+        "interval_end",
+        "config",
+        "bindings",
+        "video",
+        "narration",
+        "silence",
+        "adjustments",
+        "conflicts",
+        "duration_frames",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "timeline": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "algorithm": {
+          "const": "p4-rational-clock-v1"
+        },
+        "fixture": {
+          "type": "boolean"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "source_audio": {
+          "const": "excluded"
+        },
+        "interval_end": {
+          "const": "exclusive"
+        },
+        "config": {
+          "$ref": "#/$defs/config"
+        },
+        "bindings": {
+          "$ref": "#/$defs/bindings"
+        },
+        "video": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/video"
+          }
+        },
+        "narration": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/narration"
+          }
+        },
+        "silence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/frames"
+          }
+        },
+        "adjustments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/adjustment"
+          }
+        },
+        "conflicts": {
+          "$ref": "#/$defs/conflicts"
+        },
+        "duration_frames": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "status": {
+          "const": "VALIDATED"
+        },
+        "approval": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/approval_proof"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "plan_sha256": {
+          "$ref": "#/$defs/sha"
+        },
+        "production_ready": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "version",
+        "algorithm",
+        "fixture",
+        "source",
+        "source_audio",
+        "interval_end",
+        "config",
+        "bindings",
+        "video",
+        "narration",
+        "silence",
+        "adjustments",
+        "conflicts",
+        "duration_frames",
+        "status",
+        "approval",
+        "plan_sha256",
+        "production_ready"
+      ],
+      "additionalProperties": false
+    },
+    "report": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "status": {
+          "enum": [
+            "BLOCKED",
+            "PROPOSED",
+            "APPROVED",
+            "VALIDATED"
+          ]
+        },
+        "fixture": {
+          "type": "boolean"
+        },
+        "production_ready": {
+          "type": "boolean"
+        },
+        "plan_sha256": {
+          "$ref": "#/$defs/sha"
+        },
+        "approval": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/approval_proof"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provider_requests": {
+          "const": 0
+        },
+        "paid_operations": {
+          "const": 0
+        },
+        "conflicts": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "version",
+        "status",
+        "fixture",
+        "production_ready",
+        "plan_sha256",
+        "approval",
+        "provider_requests",
+        "paid_operations",
+        "conflicts"
+      ],
+      "additionalProperties": false
+    }
+  }
 }

@@ -3,7 +3,7 @@ P0: repository, skill, contracts, smoke composition and offline contract tests.
 P1: implemented local FFprobe inspection, FFmpeg visual change detection, bounded timestamped PNG extraction, and verified evidence caching. See the README for the CLI and artifact contracts.
 P2: implemented bounded Codex evidence preparation, semantic and narration draft validation, estimated timing, review documents, and a signed human approval gate.
 P3: implements signed narration and spending gates, deterministic offline and manual audio, bounded TTS adapters, and segment-level normalized audio caching. Live verification is separate.
-P4: measured audio duration and timeline constraints.
+P4: verified local presentation-time mapping, measured narration, intentional silence, signed material timing adjustments, and atomic timeline publication.
 P5: reusable Remotion components and captions.
 P6: preview, validation and digest-bound human approval.
 P7: resumable orchestration, dependency invalidation, budget enforcement and audit.
