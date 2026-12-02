@@ -8,6 +8,7 @@ import shutil
 import signal
 import subprocess
 import tempfile
+import time
 from fractions import Fraction
 from pathlib import Path
 
@@ -18,6 +19,8 @@ from pipeline.timeline_sync import json_bytes
 
 ROOT = media.ROOT
 CLI = ROOT / "node_modules/.bin/remotion"
+MAX_BOOKEND_CHUNK_FRAMES = 900
+MAX_DEMO_CHUNK_FRAMES = 150
 
 
 def command_version(command):
@@ -57,13 +60,14 @@ def render(directory, plan, comp, assets, browser, log):
     props.write_bytes(json_bytes({**comp, "width": plan["width"], "height": plan["height"]}))
     output = directory / "preview.mp4"
     config = plan["config"]
-    options = ["--codec=h264", "--audio-codec=aac", "--sample-rate=48000", "--pixel-format=yuv420p",
+    options = ["--codec=h264", "--sample-rate=48000", "--pixel-format=yuv420p",
                f"--crf={config['crf']}", f"--concurrency={config['concurrency']}", "--log=warn",
                "--is-production=false", "--browser-executable", str(browser)]
-    cmd = [str(CLI), "render", "src/index.ts", "TutorialP5", str(output), "--props", str(props),
-           "--public-dir", str(assets), *options]
-    log.write(("\n" + repr(cmd) + "\n").encode())
-    log.flush()
+    if comp.get("bookends"):
+        # The compositor's host-memory default can exceed a worker's available memory.
+        options += ["--offthreadvideo-cache-size-in-bytes=100663296", "--offthreadvideo-video-threads=1",
+                    "--disallow-parallel-encoding"]
+    deadline = time.monotonic() + config["timeout_seconds"]
 
     def limit_file_size():
         capacity = config["max_output_bytes"]
@@ -72,16 +76,57 @@ def render(directory, plan, comp, assets, browser, log):
         resource.setrlimit(resource.RLIMIT_FSIZE, (capacity, capacity))
 
     environment = {**os.environ, "TMPDIR": str(directory)}
-    with subprocess.Popen(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                          env=environment, start_new_session=True, preexec_fn=limit_file_size) as process:
-        try:
-            code = process.wait(timeout=config["timeout_seconds"])
-        except subprocess.TimeoutExpired as exc:
-            os.killpg(process.pid, signal.SIGKILL)
-            process.wait()
-            raise AnalysisError("Preview rendering timed out. See the local render log.") from exc
-    if code or output.is_symlink() or not output.is_file() or not output.stat().st_size:
-        raise AnalysisError(f"Local rendering failed or produced no output (exit {code}). See the render log.")
+
+    def run(cmd, target):
+        log.write(("\n" + repr(cmd) + "\n").encode())
+        log.flush()
+        with subprocess.Popen(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                              env=environment, start_new_session=True, preexec_fn=limit_file_size) as process:
+            try:
+                code = process.wait(timeout=max(0, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired as exc:
+                os.killpg(process.pid, signal.SIGKILL)
+                process.wait()
+                raise AnalysisError("Preview rendering timed out. See the local render log.") from exc
+        if code or target.is_symlink() or not target.is_file() or not target.stat().st_size:
+            raise AnalysisError(f"Local rendering failed or produced no output (exit {code}). See the render log.")
+
+    def remotion(target, *extra):
+        run([str(CLI), "render", "src/index.ts", "TutorialP5", str(target), "--props", str(props),
+             "--public-dir", str(assets), *options, *extra], target)
+
+    # Fresh browser processes bound memory. Whole seconds keep both clocks exact at joins.
+    fps = comp.get("fps", 1)
+    chunk_frames = max(1, MAX_BOOKEND_CHUNK_FRAMES // fps) * fps
+    total = comp.get("duration_frames", 0)
+    if comp.get("bookends") and total > chunk_frames:
+        listing = directory / "chunks.ffconcat"
+        chunks = []
+        lines = ["ffconcat version 1.0"]
+        content_start = comp["content_start"]
+        content_end = content_start + comp["content_frames"]
+        demo_chunk_frames = max(1, MAX_DEMO_CHUNK_FRAMES // fps) * fps
+        start = 0
+        while start < total:
+            # Browser pages retain decoded slide images longer than the video cache retains its frames.
+            inside_demo = start < content_end and start + chunk_frames > content_start
+            stop = min(start + (demo_chunk_frames if inside_demo else chunk_frames), total)
+            part = directory / f"chunk-{start:08d}.mov"
+            remotion(part, f"--frames={start}-{stop - 1}", "--audio-codec=pcm-16", "--enforce-audio-track")
+            chunks.append(part)
+            lines.append(f"file {part.name}")
+            if stop < total:
+                lines.append(f"duration {(stop - start) // fps}")
+            start = stop
+        listing.write_text("\n".join(lines) + "\n", encoding="ascii")
+        run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file",
+             "-f", "concat", "-safe", "1", "-i", str(listing), "-map", "0:v:0", "-map", "0:a:0",
+             "-c:v", "copy", "-c:a", "aac", "-ar", "48000", "-movflags", "+faststart", str(output)], output)
+        for part in chunks:
+            part.unlink()
+        listing.unlink()
+    else:
+        remotion(output, "--audio-codec=aac")
     props.unlink()
     return output
 

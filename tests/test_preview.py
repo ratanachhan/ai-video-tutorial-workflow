@@ -180,7 +180,8 @@ class PreviewTrial(unittest.TestCase):
         self.settings.write_text('{"max_height":180,"max_review_frames":4,"timeout_seconds":120}')
         source_hash = p2.file_sha(self.source, media.MAX_SOURCE_BYTES)
         self.assertEqual(self.call("plan")["status"], "PLANNED")
-        result = self.call("render")
+        with patch.object(renderer, "MAX_BOOKEND_CHUNK_FRAMES", 120):
+            result = self.call("render")
         if result["status"] != "PASS":
             print(p6.read(Path(result["generation"]) / "quality-report.json"))
         self.assertEqual(result["status"], "PASS")
