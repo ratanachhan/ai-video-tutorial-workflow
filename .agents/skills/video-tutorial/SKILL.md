@@ -46,3 +46,10 @@ For V4, read [P3 voice production](references/voice-production.md). This section
 ## P4 timeline synchronization
 
 For V5, plan against the active P1–P3 artifacts with the P4 CLI in README.md. Preserve timing by default. Propose edits only with verified local source evidence and require an independent signature over the exact plan. Report unresolved conflicts for targeted P2/P3 corrections. Keep synthetic tones separate from real narration and stop at the validated timeline.
+
+## P5 editing and composition
+
+For V6, use the P5 CLI in README.md against the active P4 generation. Link target coordinates
+to an observed P1 screenshot and resolved P2 observation. Present the editing review before
+requesting an independent editing signature. Use neutral branding without approved assets.
+Keep synthetic audio fixtures visibly identified. Stop at validated composition artifacts.

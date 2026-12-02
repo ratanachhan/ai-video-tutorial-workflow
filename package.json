@@ -5,6 +5,7 @@
   "scripts": {
     "studio": "remotion studio src/index.ts",
     "typecheck": "tsc --noEmit",
+    "test:components": "tsc --module commonjs --moduleResolution node --noEmit false --outDir out/p5-components && node --test tests/editing-components.test.cjs",
     "render:smoke": "remotion render src/index.ts Foundation output/smoke.mp4 --is-production=false"
   },
   "dependencies": {

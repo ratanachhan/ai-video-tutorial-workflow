@@ -221,3 +221,80 @@ The signature binds the exact plan, original source, evidence, narration approva
 The [timeline schema](schemas/timeline.schema.json) retains the legacy segment shape. Frame ranges are half-open. Each boundary is the ceiling of its cumulative exact presentation time at the output fps. Audio start positions are snapped to that grid once, and audio length comes from exact normalized sample counts. Variable-rate sources use the source presentation clock. The video track retains the entire source time interval in order, and the original audio is excluded from the narration-only composition. Downsampling can omit individual source frames, so brief UI actions still require review at the target fps.
 
 Each activation uses the existing atomic publication and state switch. A failed or interrupted attempt leaves the last complete generation intact. Cached artifacts are reused only after the upstream bindings and expected artifact hashes are verified. Local verification uses `python3 -m unittest discover -s tests -v` and `npm run typecheck`. The fixture generates variable-rate footage and synthetic tones offline.
+
+## P5 editing and composition
+
+P5 prepares a Remotion composition from the active validated P4 generation.
+Use the same source, P1 manifest, P2 and P3 workspaces, published P3 voice plan, P4 settings,
+and timing approval used to validate P4. Store the P5 output separately from those workspaces.
+
+```bash
+p5=(python3 -m pipeline.editing
+  --source "$source" --manifest "$frame_manifest"
+  --p2-dir "$p2_dir" --p3-dir "$p3_dir" --voice-plan "$voice_plan"
+  --p4-dir "$p4_dir" --timeline-config "$timing_config"
+  --output-dir "$p5_dir" --config "$editing_config" --signers "$allowed_signers")
+"${p5[@]}" plan
+```
+
+For material P4 timing adjustments, include `--timing-approval` and `--timing-signature` before
+the action. For a fixture, use `--fixture-approval` with the same P4 fixture approval as before.
+Fixture compositions display a synthetic audio notice and omit narration captions.
+
+An empty editing config uses neutral colors, bottom captions, and no effects or cards.
+Source audio is excluded. Music and sound effects are disabled.
+This example begins an evidence-backed highlight at content frame 24. Replace IDs, coordinates and
+frames with the specific reviewed P1 screenshot and P2 observation for your own timeline.
+
+```json
+{
+  "effects": [{
+    "id": "connection-field", "type": "highlight", "frames": [24, 52],
+    "layer": 10, "ease_frames": 4,
+    "target": {"x": 0.25, "y": 0.4, "w": 0.3, "h": 0.1},
+    "evidence": {"scene_id": "connection", "observation_id": "connection-field", "frame_id": "frame-000001000000"}
+  }],
+  "branding": {"intro": {"frames": 36, "title": "Configure a connection"}},
+  "captions": {"position": "bottom", "band": 0.23}
+}
+```
+
+Effects use half-open content-frame ranges and normalized coordinates within the source image.
+Zoom, highlight, numbered step, arrow, callout, and cursor effects need a resolved evidence
+reference. A cursor effect marks one observed location. A conservative transition can lightly
+shade up to one-quarter second at either edge of the content. No effect removes source frames.
+Overlapping effects need distinct layers and can share one camera when all active targets remain in the approved zoom region. A local PNG logo can be
+referenced by filename beside the editing config and appears on the configured cards.
+
+Review `editing-review.md` and the matching JSON artifacts. Independently approve material
+changes, including custom branding or caption placement, with the exact editing challenge:
+
+```bash
+"${p5[@]}" challenge --reviewer "$reviewer" > "$editing_approval"
+ssh-keygen -Y sign -f "$reviewer_key" -n video-tutorial-editing "$editing_approval"
+p5+=(--editing-approval "$editing_approval" --editing-signature "$editing_approval.sig")
+"${p5[@]}" publish
+"${p5[@]}" validate
+```
+
+For signing a synthetic fixture, use namespace `video-tutorial-editing-fixture`.
+Without material edits, use `publish` and `validate` directly. `recover` reuses an intact
+generation or regenerates it under a workspace lock. A failed or interrupted build leaves
+the previous published generation usable. Use the generation returned by `validate`:
+
+```bash
+npm run studio -- --props "$generation/composition.json" --public-dir "$generation/assets"
+```
+
+`TutorialP5` uses the size, duration, and FPS of the validated composition. P5 stages exact
+presentation-frame selections as lossless local PNGs. Repeated frames including holds
+share storage through hard links. `assets.tsv` records each selected source timestamp
+and render asset hash. The current implementation supports even output dimensions of
+at least 144 pixels and uses up to 32 GiB of unique decoded frame storage per generation.
+Long or high-resolution recordings can require substantial staging time and disk space.
+Captions use approved segment time ranges and a reserved band so they cannot overlap
+the source or annotations. Intro and outro frames explicitly shift or extend the composition.
+
+Use `npm run test:components` for component checks. Enable `P5_SMOKE=1` when running
+the Python suite to include a full synthetic Remotion render. Set `P5_CHROMIUM` to a
+local Chromium executable if it is installed outside `/usr/bin/chromium`.

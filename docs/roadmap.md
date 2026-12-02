@@ -4,7 +4,7 @@ P1: implemented local FFprobe inspection, FFmpeg visual change detection, bounde
 P2: implemented bounded Codex evidence preparation, semantic and narration draft validation, estimated timing, review documents, and a signed human approval gate.
 P3: implements signed narration and spending gates, deterministic offline and manual audio, bounded TTS adapters, and segment-level normalized audio caching. Live verification is separate.
 P4: verified local presentation-time mapping, measured narration, intentional silence, signed material timing adjustments, and atomic timeline publication.
-P5: reusable Remotion components and captions.
+P5: validated editing plans, independently signed effects, VFR-aware frame staging, reusable Remotion components, and approved segment captions.
 P6: preview, validation and digest-bound human approval.
 P7: resumable orchestration, dependency invalidation, budget enforcement and audit.
 P8: real 60-second tutorial with end-to-end evidence.
