@@ -7,6 +7,8 @@ Requires Node.js 22+, npm, Python 3.10+, FFmpeg/FFprobe and Codex CLI.
 Run `npm ci`, then install the official agent skills with `npx --no-install remotion skills add` from this repository. The custom `video-tutorial` skill is included.
 Run `npm audit`, `npm run typecheck`, `python3 -m unittest discover -s tests`, and `npm run render:smoke` for the P0 checks. Use `npm run studio` to open the composition in Studio.
 
+The npm override pins `ws@8.23.1` only beneath `@remotion/renderer@4.0.548` to address [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr). The renderer declares an exact `ws@8.21.0` dependency, so a lockfile-only update would leave its declared constraint unsatisfied. The override stays within `ws` 8.x and keeps Remotion packages aligned at `4.0.548`. Compatibility checks include the Remotion smoke render and TypeScript compilation. Reassess the override when upgrading the renderer.
+
 P0 defines production contracts and provides a local smoke-test composition. P1 prepares offline visual evidence for later analysis.
 
 ## Workflow

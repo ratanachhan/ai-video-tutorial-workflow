@@ -17,5 +17,10 @@
     "typescript": "5.7.3",
     "@types/react": "18.3.18",
     "@types/react-dom": "18.3.5"
+  },
+  "overrides": {
+    "@remotion/renderer@4.0.548": {
+      "ws": "8.23.1"
+    }
   }
 }
