@@ -432,6 +432,18 @@ No provider credentials belong in project files.
 
 ### Decisions and revisions
 
+For a recording with idle or incidental footage, put reviewed source intervals
+in the project's `timeline.json` under `trims`. Each interval supplies
+`frames` as an ordered half-open range on the production FPS grid and a
+`reason`. Trims are separate from slowdowns and holds. P4 rejects ranges that
+overlap approved narration. If a range overlaps a signed evidence frame, provide
+`evidence_replacements` mapping its ID to a nearby retained source frame.
+Include both images in the timing review so the reviewer can confirm the same
+interface state. The original evidence files stay with the project. The timing
+signature binds the cuts and evidence mappings. After timing approval, remap V6
+effects, review the captions at their recalculated positions, and obtain a fresh
+editing approval before generating a new preview.
+
 Supply `--signers`, `--review-signers`, `--reviewer`, and `--chromium` as global options
 before the operation where applicable. Signer trust stays outside the repository and project roots.
 Use `challenge V3 --principal REVIEWER`, or `challenge V5`, `V6` or `V8` with the same

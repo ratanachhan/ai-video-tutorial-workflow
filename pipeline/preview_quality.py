@@ -285,6 +285,8 @@ def decoded_mapping(rows, path, generation, plan, comp, timeline, policy, log):
     excluded = [effect["frames"] for effect in comp["effects"]]
     probes = set()
     for row in timeline["video"]:
+        if row["kind"] == "cut":
+            continue
         a, b = row["frames"]
         for frame in (a, (a + b - 1) // 2, b - 1):
             if not any(start <= frame < stop for start, stop in excluded):

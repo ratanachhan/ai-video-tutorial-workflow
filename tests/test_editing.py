@@ -39,6 +39,16 @@ class EditingClockTests(unittest.TestCase):
         self.assertEqual(picked[19:21], [(3, Fraction(2, 3))] * 2)
         self.assertEqual(picked[7], (1, Fraction(1, 6)))
 
+    def test_source_mapping_skips_a_cut_without_skipping_a_retained_vfr_frame(self):
+        cut = {"kind": "cut", "start": "1/2", "end": "5/4", "extra": "-3/4", "rate": "0", "evidence": None}
+        video, total = video_track(Fraction(2), [cut], 4)
+        timeline = {"video": video, "config": {"fps": 4}, "source": {"duration_seconds": "2"}}
+        self.assertEqual(total, 5)
+        self.assertEqual(list(editing_media.source_times(timeline)),
+                         [Fraction(n, 4) for n in [0, 1, 5, 6, 7]])
+        picked = list(editing_media.frame_selection(timeline, [0, 1, 3, 5, 6, 8], Fraction(1, 4)))
+        self.assertEqual([frame for frame, _ in picked], [0, 1, 3, 4, 4])
+
     def test_exclusive_end_frame_is_decoded_but_cannot_be_selected(self):
         source = {"path": "test.mp4", "stream_index": 0, "start_pts": 100,
                   "time_base": "1/100", "duration_seconds": "1"}

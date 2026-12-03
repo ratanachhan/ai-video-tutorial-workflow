@@ -153,7 +153,13 @@ def candidates(comp, timeline, scenes, report):
         if slot in comp.get("bookends", {}):
             span(pair, 0, 1, f"bookend:{slot}")
     for row in timeline["video"]:
-        if row["kind"] != "source":
+        if row["kind"] == "cut":
+            cut = row["frames"][0] + intro
+            if cut > intro:
+                add(cut - 1, 1, "cut:before")
+            if cut < end:
+                add(cut, 1, "cut:after")
+        elif row["kind"] != "source":
             span(row["frames"], intro, 1, row["kind"])
     for effect in comp["effects"]:
         span(effect["frames"], intro, 2, f"{effect['type']}:{effect['id']}")
@@ -172,7 +178,7 @@ def candidates(comp, timeline, scenes, report):
     for edge in boundaries:
         for row in timeline["video"]:
             start, end = map(Fraction, row["source_seconds"])
-            if start <= edge <= end and row["kind"] != "hold":
+            if start <= edge <= end and row["kind"] not in {"hold", "cut"}:
                 time = Fraction(row["output_seconds"][0]) + (edge - start) / Fraction(row["rate"])
                 add(math.ceil(time * comp["fps"]) + intro, 3, "scene_boundary")
                 break

@@ -77,6 +77,23 @@ class PreviewContracts(unittest.TestCase):
         self.assertNotEqual(scope["preview_sha256"], modified["preview_sha256"])
         self.assertNotEqual(scope["quality_report_sha256"], changed_report["quality_report_sha256"])
 
+    def test_cut_review_samples_both_retained_sides(self):
+        timeline = {"video": [
+            {"kind": "source", "source_seconds": ["0", "1"], "output_seconds": ["0", "1"],
+             "rate": "1", "frames": [0, 24]},
+            {"kind": "cut", "source_seconds": ["1", "2"], "output_seconds": ["1", "1"],
+             "rate": "0", "frames": [24, 24]},
+            {"kind": "source", "source_seconds": ["2", "3"], "output_seconds": ["1", "2"],
+             "rate": "1", "frames": [24, 48]},
+        ]}
+        comp = {"fps": 24, "duration_frames": 50, "content_start": 2, "content_frames": 48,
+                "effects": [], "captions": {"segments": []}}
+        found = renderer.candidates(comp, timeline, [{"start_us": 1500000, "end_us": 3000000}], {"findings": []})
+        labels = {frame: reasons for frame, reasons, _ in found}
+        self.assertIn("cut:before", labels[25])
+        self.assertIn("cut:after", labels[26])
+        self.assertNotIn("scene_boundary", labels[26])
+
     def test_candidates_deduplicate_and_prioritize(self):
         timeline = {"video": [{"kind": "source", "source_seconds": ["0", "4"],
                                "output_seconds": ["0", "4"], "rate": "1", "frames": [0, 96]}]}

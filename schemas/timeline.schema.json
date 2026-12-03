@@ -83,6 +83,25 @@
         "use_scene_gap": {
           "type": "boolean"
         },
+        "trims": {
+          "type": "array",
+          "maxItems": 120,
+          "items": {
+            "type": "object",
+            "required": ["frames", "reason"],
+            "properties": {
+              "frames": {"$ref": "#/$defs/frames"},
+              "reason": {"type": "string", "minLength": 1, "maxLength": 240},
+              "evidence_replacements": {
+                "type": "object",
+                "maxProperties": 16,
+                "propertyNames": {"$ref": "#/$defs/id"},
+                "additionalProperties": {"type": "integer", "minimum": 0}
+              }
+            },
+            "additionalProperties": false
+          }
+        },
         "adjustments": {
           "type": "object",
           "maxProperties": 48,
@@ -294,7 +313,8 @@
           "enum": [
             "source",
             "hold",
-            "slow"
+            "slow",
+            "cut"
           ]
         },
         "source_seconds": {

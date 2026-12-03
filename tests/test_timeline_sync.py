@@ -14,7 +14,7 @@ from pipeline import semantic_analysis as p2
 from pipeline import timeline_sync as p4
 from pipeline import voice_production as p3
 from pipeline.contracts import digest
-from pipeline.timeline_engine import frame_span, synchronize, verify_tracks
+from pipeline.timeline_engine import frame_span, synchronize, trim_tracks, verify_tracks
 
 
 def row(name, start, end):
@@ -30,6 +30,35 @@ def make_tracks(rows, samples, **config):
 
 
 class ExactClockTests(unittest.TestCase):
+    def test_frame_aligned_cuts_retime_cues_keep_samples_and_preserve_source_order(self):
+        tracks = make_tracks([row("a", 1_000_000, 3_000_000), row("b", 5_000_000, 7_000_000)],
+                             [48000, 48000])
+        cuts = [{"frames": [0, 12]}, {"frames": [60, 96]}, {"frames": [180, 192]}]
+        result = trim_tracks(tracks, Fraction(8), 24, cuts, {})
+        verify_tracks(result, Fraction(8), 24)
+        self.assertEqual(result["duration_frames"], 132)
+        self.assertEqual([cue["frames"] for cue in result["narration"]], [[12, 36], [72, 96]])
+        self.assertEqual([cue["samples"] for cue in result["narration"]], [48000, 48000])
+        self.assertEqual([entry["kind"] for entry in result["video"]], ["cut", "source", "cut", "source", "cut"])
+        self.assertEqual(result["silence"], [[0, 12], [36, 72], [96, 132]])
+        self.assertEqual(result["conflicts"][0]["resolution"], "approval_required")
+
+    def test_trims_reject_audio_loss_and_require_retained_nearby_evidence(self):
+        tracks = make_tracks([row("a", 2_000_000, 4_000_000)], [48000])
+        with self.assertRaisesRegex(p1.AnalysisError, "overlaps approved narration"):
+            trim_tracks(tracks, Fraction(8), 24, [{"frames": [47, 49]}], {})
+        evidence = {"frame-a": Fraction(1)}
+        with self.assertRaisesRegex(p1.AnalysisError, "explicit replacements"):
+            trim_tracks(tracks, Fraction(8), 24, [{"frames": [0, 25]}], evidence)
+        trim = {"frames": [0, 25], "evidence_replacements": {"frame-a": 24}}
+        with self.assertRaisesRegex(p1.AnalysisError, "retained source frame"):
+            trim_tracks(tracks, Fraction(8), 24, [trim], evidence)
+        trim["evidence_replacements"]["frame-a"] = 26
+        duration = Fraction(383, 48)
+        revised = trim_tracks(tracks, duration, 24, [trim, {"frames": [180, 192]}], evidence)
+        verify_tracks(revised, duration, 24)
+        self.assertEqual(revised["duration_frames"], 155)
+
     def test_half_open_adjacency_and_intentional_silence(self):
         schema = p1.read_json(p4.SCHEMA)
         Draft202012Validator.check_schema(schema)
@@ -104,13 +133,13 @@ class SyntheticTimelineTests(unittest.TestCase):
         self.config.write_bytes(p2.json_bytes({"fps": 24, "use_scene_gap": True, "adjustments": {"c": "hold"}}))
         self.fixture_approval = self.root / "fixture-approval.json"
 
-    def make_audio(self, unresolved=False):
+    def make_audio(self, unresolved=False, short_cue=False):
         p2.prepare(self.p2, self.source, self.manifest, {}, {"speaking_rate": 600})
         state, context = p2.current_context(self.p2, self.source, self.manifest)
         definitions = [
             ("a", 0, 1_000_000, 0, 1_000_000, "Panel."),
             ("b", 2_000_000, 2_500_000, 1_000_000, 3_500_000, "Select Synchronization."),
-            ("c", 4_000_000, 4_500_000, 3_500_000, 4_500_000, "Inspect Synchronization."),
+            ("c", 4_000_000, 4_500_000, 3_500_000, 4_500_000, "Panel." if short_cue else "Inspect Synchronization."),
         ]
         if unresolved:
             definitions.append(("d", 7_000_000, 7_500_000, 6_000_000, 7_500_000, "Review Administration Settings."))
@@ -207,6 +236,21 @@ class SyntheticTimelineTests(unittest.TestCase):
         self.assertEqual(p2.state(self.output)["published"], before["published"])
         self.assertEqual(self.run_stage("validate", signed)["status"], "BLOCKED")
         self.assertEqual(self.run_stage("validate")["status"], "BLOCKED")
+
+    def test_material_trim_requires_current_independent_signature(self):
+        self.make_audio(short_cue=True)
+        cut = {"frames": [192, 204], "reason": "Remove the idle fixture tail."}
+        config = {"fps": 24, "use_scene_gap": True, "trims": [cut]}
+        self.config.write_bytes(p2.json_bytes(config))
+        self.assertEqual(self.run_stage("publish")["status"], "BLOCKED")
+        signed = self.sign()
+        result = self.run_stage("publish", signed)
+        timeline = p1.read_json(Path(result["generation"]) / "timeline.json")
+        self.assertEqual(timeline["status"], "VALIDATED")
+        self.assertEqual([(row["kind"], row["frames"]) for row in timeline["video"] if row["kind"] == "cut"],
+                         [("cut", [192, 192])])
+        self.config.write_bytes(p2.json_bytes({**config, "trims": [{**cut, "frames": [192, 205]}]}))
+        self.assertEqual(self.run_stage("publish", signed)["status"], "BLOCKED")
 
     def test_motion_proof_rejected_and_corrupted_dependencies_fail(self):
         self.make_audio(unresolved=True)

@@ -15,7 +15,7 @@ from jsonschema import Draft202012Validator
 from pipeline import semantic_analysis as p2
 from pipeline.contracts import digest
 from pipeline.media_analysis import AnalysisError, ROOT, ensure_source_unchanged, read_json
-from pipeline.timeline_engine import US, issue, synchronize, verify_tracks
+from pipeline.timeline_engine import US, issue, synchronize, trim_tracks, verify_tracks
 from pipeline.timeline_media import narration_inputs, source_clock, stationary_frame, verified_audio
 
 SCHEMA = ROOT / "schemas/timeline.schema.json"
@@ -70,6 +70,14 @@ def plan(args, cfg, log):
         return probed[boundary]
 
     tracks = synchronize(duration, script["segments"], scenes, clips, cfg, evidence)
+    if cfg.get("trims"):
+        signed_frames = {frame for scene in scenes.values() for observation in scene["observations"]
+                         if observation["question"] is None for frame in observation["frame_ids"]}
+        protected = {row["id"]: Fraction(row["timestamp_us"], US) for row in read_json(args.manifest)["frames"]
+                     if row["id"] in signed_frames}
+        if protected.keys() != signed_frames:
+            raise AnalysisError("Signed scene evidence is missing from the input manifest")
+        tracks = trim_tracks(tracks, duration, cfg["fps"], cfg["trims"], protected)
     if not any(row["resolution"] == "unresolved" for row in tracks["conflicts"]):
         verify_tracks(tracks, duration, cfg["fps"])
     ensure_source_unchanged(args.source, initial)
@@ -125,7 +133,7 @@ def review(proposal, report, conflicts):
              f"Fixture: {'yes, synthetic tones without speech' if proposal['fixture'] else 'no'}",
              f"Source video duration: {proposal['source']['duration_seconds']} s",
              f"Composition: {proposal['duration_frames']} frames at {fps} fps", "",
-             "Video ranges retain the complete source presentation clock. The original audio is excluded.",
+             "The original recording is retained. The demonstration uses the reviewed source ranges and excludes source audio.",
              "Narration frame ranges are half-open, with separate intentional silence intervals.", "",
              "## Narration placement", ""]
     for row in proposal["narration"]:
@@ -133,7 +141,15 @@ def review(proposal, report, conflicts):
     lines += ["", "## Timing adjustments", ""]
     lines += [f"- {row['id']}: {row['kind']} at {row['start']}–{row['end']} s with rate {row['rate']}. "
               f"Adds {row['extra']} s. Evidence spans {row['evidence']['decoded_frames']} decoded frames."
-              for row in proposal["adjustments"]] or ["- Original playback timing."]
+              for row in proposal["adjustments"]] or ["- Retained footage plays at its original rate."]
+    if trims := proposal["config"].get("trims"):
+        lines += ["", "## Proposed source cuts", ""]
+        for row in trims:
+            a, b = row["frames"]
+            lines.append(f"- Frames [{a}, {b}) | {a / fps:.3f}–{b / fps:.3f} s | {row['reason']}")
+            for original, replacement in row.get("evidence_replacements", {}).items():
+                lines.append(f"  - Compare `{original}` with retained source frame {replacement} "
+                             f"({replacement / fps:.3f} s) before signing.")
     lines += ["", "## Conflicts and decisions", ""]
     lines += [f"- {row['segment_id'] or 'timeline'} / {row['resolution']}: {row['detail']}"
               for row in conflicts] or ["- No timing conflicts."]
@@ -144,7 +160,7 @@ def finish(root, args, proposal):
     state = p2.state(root)
     challenge = scope(proposal)
     conflicts = list(proposal["conflicts"])
-    needs_signature = bool(proposal["adjustments"])
+    needs_signature = bool(proposal["adjustments"] or proposal["config"].get("trims"))
     unresolved = any(row["resolution"] == "unresolved" for row in conflicts)
     plan_bytes = json_bytes(proposal)
     if args.action == "challenge":

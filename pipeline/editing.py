@@ -35,7 +35,7 @@ def review(plan, branding, captions, status):
              f"Plan digest: `{digest(plan)}`", "",
              "Offline fixture with synthetic test tones and no spoken narration." if plan["fixture"]
              else "Production inputs have been validated. Preview and final-render approvals are downstream.",
-             "The complete mapped demonstration is retained with approved narration. Demonstration source audio, music and sound effects are excluded.",
+             "The approved demonstration ranges are retained with approved narration. Demonstration source audio, music and sound effects are excluded.",
              f"Intro: {branding['intro_frames']} frames. Outro: {branding['outro_frames']} frames.",
              "Review branding.json and captions.json alongside editing-plan.json before signing.",
              f"Captions: {len(captions['segments'])} approved segments in a reserved {captions['position']} band.",

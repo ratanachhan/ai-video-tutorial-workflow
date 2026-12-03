@@ -1,7 +1,7 @@
 """Exact placement on the output grid, independent of the source frame rate."""
 
 from fractions import Fraction
-from math import ceil
+from math import ceil, floor
 
 from pipeline.media_analysis import AnalysisError
 
@@ -39,7 +39,7 @@ def video_track(duration, edits, fps):
         nonlocal source, output
         stop = output + elapsed
         frames = frame_span(output, stop, fps)
-        if end < source or elapsed <= 0 or frames[0] >= frames[1]:
+        if end < source or (kind != "cut" and (elapsed <= 0 or frames[0] >= frames[1])):
             raise AnalysisError("Video mapping would overlap or collapse a source interval")
         rows.append({"id": f"video-{len(rows):03}", "kind": kind, "source_seconds": [str(source), str(end)],
                      "output_seconds": [str(output), str(stop)], "frames": frames,
@@ -56,6 +56,53 @@ def video_track(duration, edits, fps):
     if source < duration:
         append("source", duration, duration - source, 1)
     return rows, ceil(output * fps)
+
+
+def trim_tracks(tracks, duration, fps, trims, protected):
+    """Cut source-grid intervals outside narration and signed evidence."""
+    if tracks["adjustments"] or any(row["resolution"] == "unresolved" for row in tracks["conflicts"]):
+        raise AnalysisError("Resolve the base timeline and separate trims from hold or slowdown adjustments")
+    end_frame = ceil(duration * fps)
+    cuts = []
+    edits = []
+    previous = 0
+    for trim in trims:
+        a, b = trim["frames"]
+        if not previous <= a < b <= end_frame:
+            raise AnalysisError("Trims must be ordered, disjoint, nonempty and inside the source")
+        start, end = Fraction(a, fps), min(duration, Fraction(b, fps))
+        if any(a < row["frames"][1] and row["frames"][0] < b for row in tracks["narration"]):
+            raise AnalysisError(f"Trim {a}–{b} overlaps approved narration audio")
+        affected = {name: timestamp for name, timestamp in protected.items()
+                    if a <= ceil(timestamp * fps) and floor(timestamp * fps) < b}
+        replacements = trim.get("evidence_replacements", {})
+        if replacements.keys() != affected.keys():
+            raise AnalysisError(f"Trim {a}–{b} requires explicit replacements for all affected signed evidence")
+        for name, frame in replacements.items():
+            if (not 0 <= frame < end_frame or abs(Fraction(frame, fps) - affected[name]) > 2
+                    or any(x <= frame < y for x, y in (item["frames"] for item in trims))):
+                raise AnalysisError(f"Replacement for {name} must be a retained source frame within two seconds")
+        cuts.append((a, b))
+        edits.append({"kind": "cut", "start": str(start), "end": str(end),
+                      "extra": str(start - end), "rate": "0", "evidence": None})
+        previous = b
+    video, total = video_track(duration, edits, fps)
+    if total <= 0:
+        raise AnalysisError("Trims must leave some demonstration footage")
+    narration, silence, cursor = [], [], 0
+    for row in tracks["narration"]:
+        start, stop = row["frames"]
+        offset = sum(b - a for a, b in cuts if b <= start)
+        begin, end = start - offset, stop - offset
+        if cursor < begin:
+            silence.append([cursor, begin])
+        narration.append({**row, "frames": [begin, end]})
+        cursor = end
+    if cursor < total:
+        silence.append([cursor, total])
+    return {**tracks, "video": video, "duration_frames": total, "narration": narration, "silence": silence,
+            "conflicts": [*tracks["conflicts"], issue("material_trim", None,
+                         "Review and sign the proposed demonstration trims.", "approval_required")]}
 
 
 def synchronize(duration, segments, scenes, audio, cfg, evidence):
@@ -136,10 +183,14 @@ def verify_tracks(tracks, duration, fps):
         start, end = map(Fraction, clip["source_seconds"])
         begin, stop = map(Fraction, clip["output_seconds"])
         rate = Fraction(clip["rate"])
-        if (start != source_cursor or begin != output_cursor or stop <= begin or
-                clip["frames"] != frame_span(begin, stop, fps) or clip["frames"][1] <= clip["frames"][0]):
+        cut = clip["kind"] == "cut"
+        if (start != source_cursor or begin != output_cursor or
+                clip["frames"] != frame_span(begin, stop, fps) or
+                (stop != begin if cut else stop <= begin or clip["frames"][1] <= clip["frames"][0])):
             raise AnalysisError("Invalid or discontinuous video mapping")
-        if clip["kind"] == "hold":
+        if cut:
+            valid = end > start and rate == 0 and clip["evidence"] is None
+        elif clip["kind"] == "hold":
             valid = end == start and rate == 0 and clip["evidence"]
         else:
             valid = end > start and end - start == (stop - begin) * rate and (
