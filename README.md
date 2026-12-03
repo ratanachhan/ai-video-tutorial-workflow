@@ -482,6 +482,12 @@ remain unavailable.
 V9 revalidates P6 approval and renderer compatibility before rendering and again before
 publication. It reuses P6 technical QA and publishes `final.mp4`, `final.json`,
 `quality-report.json`, and cue-level `captions.vtt` when approved captions exist.
+The SKYVVA defaults in `config/production.json` specify 1920 × 1080 at 30 fps
+for production and a 1080p preview ceiling. V7 renders from the signed composition
+and its original media and approved render assets. For a project with an older
+720p override, set `preview.json` to `"max_height": 1080` and render a new V7
+preview. The previous V8 approval cannot authorize the new preview.
+Final output defaults to H.264 in MP4 at CRF 18.
 V9 permits encoding-quality changes while keeping the exact approved preview dimensions,
 frame rate, frame count, and reviewed composition. To use different final dimensions, set
 those dimensions in the P6 preview, render it, and get independent approval again.

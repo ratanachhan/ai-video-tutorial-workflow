@@ -24,7 +24,8 @@ from pipeline.contracts import digest
 from pipeline.media_analysis import AnalysisError
 
 SCHEMA = media.ROOT / "schemas/preview.schema.json"
-DEFAULTS = {"max_height": 720, "concurrency": 2, "timeout_seconds": 900,
+PRODUCTION_CONFIG = media.ROOT / "config/production.json"
+DEFAULTS = {"max_height": media.read_json(PRODUCTION_CONFIG)["preview_max_height"], "concurrency": 2, "timeout_seconds": 900,
             "max_output_bytes": 512 * 1024**2, "max_review_frames": 24, "crf": 20}
 MAX_METADATA = 4 * 1024**2
 NAMESPACE = "video-tutorial-preview"
@@ -59,7 +60,8 @@ def read(path):
 def plan_for(generation, comp, timeline, config, provenance, policy):
     width, height = rendering.dimensions(comp["width"], comp["height"], config["max_height"])
     implementation = {name: checksum(media.ROOT / name) for name in (
-        "pipeline/preview.py", "pipeline/preview_quality.py", "pipeline/preview_render.py", "schemas/preview.schema.json")}
+        "pipeline/preview.py", "pipeline/preview_quality.py", "pipeline/preview_render.py", "schemas/preview.schema.json",
+        "config/production.json")}
     return {"version": 1, "fixture": comp["fixture"], "width": width, "height": height,
             "fps": comp["fps"], "frames": comp["duration_frames"], "config": config, "renderer": provenance,
             "policy_sha256": digest(policy), "implementation_sha256": digest(implementation),

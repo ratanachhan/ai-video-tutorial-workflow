@@ -34,9 +34,9 @@ IMPLEMENTATIONS = {
     "V6": ("pipeline/editing.py", "pipeline/editing_media.py", "pipeline/editing_plan.py", "schemas/editing.schema.json",
            "src/Root.tsx", "src/editing/Tutorial.tsx", "src/editing/geometry.ts", "src/editing/types.ts"),
     "V7": ("pipeline/preview.py", "pipeline/preview_render.py", "pipeline/preview_quality.py",
-           "config/preview-quality.json", "schemas/preview.schema.json", "package-lock.json"),
+           "config/preview-quality.json", "config/production.json", "schemas/preview.schema.json", "package-lock.json"),
     "V8": ("pipeline/contracts.py", "schemas/preview.schema.json"),
-    "V9": ("pipeline/production_stages.py", "schemas/project.schema.json"),
+    "V9": ("pipeline/production_stages.py", "config/production.json", "schemas/project.schema.json"),
 }
 
 
@@ -274,7 +274,8 @@ class StageIO:
         approved = Path(result["generation"]) / "preview-approval.json"
         if result["status"] != expected or approved != self.dep("V8", "record"):
             raise AnalysisError("Final rendering requires the current independent preview approval.")
-        settings = read_json(self.input("final.json")) if self.input("final.json") else {}
+        overrides = read_json(self.input("final.json")) if self.input("final.json") else {}
+        settings = {"crf": read_json(preview.PRODUCTION_CONFIG)["final_crf"], **overrides}
         from pipeline.orchestrator import validate
         validate(settings, "final")
         plan = preview.read(self.dep("V7", "plan"))

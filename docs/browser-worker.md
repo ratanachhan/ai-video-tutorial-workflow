@@ -65,6 +65,13 @@ P7 does not issue paid provider requests; it can use imported manual narration o
 
 ## Browser persistence and delivery
 
+Use the defaults in `config/production.json` for SKYVVA tutorials. The
+standard timeline is 1920 × 1080 at 30 fps, and its review preview uses the
+same dimensions. Render the preview from the approved composition and its
+media assets. For an existing 720p preview override, change only the V7
+height setting and obtain fresh V8 approval. Final production defaults to
+H.264 MP4 at CRF 18.
+
 - At each approval gate, meaningful completed stage and session handoff, export the current complete portable ZIP; metadata-only archives cannot resume.
 - Verify archive integrity and when necessary test restoration in a fresh private workspace. Restore can invalidate workspace-bound P3 scope and downstream approvals; revalidate rather than promising unchanged approval status.
 - Provide actual accessible downloadable artifacts using the available worker artifact mechanism. Report BLOCKED if export cannot be made accessible. A temporary internal path or a chat message saying the file was saved is not proof of durable delivery.

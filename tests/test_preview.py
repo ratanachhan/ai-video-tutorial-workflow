@@ -17,6 +17,7 @@ import test_timeline_sync as timeline_fixtures
 
 class PreviewContracts(unittest.TestCase):
     def test_dimensions_and_rendering_bounds(self):
+        self.assertEqual(renderer.dimensions(1920, 1080, p6.DEFAULTS["max_height"]), (1920, 1080))
         self.assertEqual(renderer.dimensions(1920, 1080, 720), (1280, 720))
         self.assertEqual(renderer.dimensions(320, 240, 720), (320, 240))
         self.assertEqual(renderer.dimensions(1080, 1920, 720), (396, 704))
