@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "id": "natural-screen",
+  "scope": "worker_editorial_policy",
+  "video": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "aspect_ratio": "16:9",
+    "preserve_full_source": true,
+    "crop": false,
+    "zoom": false,
+    "pan": false,
+    "artificial_indicators": false,
+    "burned_captions": false,
+    "reserved_caption_band": false,
+    "chapter_titles": {
+      "enabled": true,
+      "position": "bottom_left",
+      "numbered": true,
+      "style": "compact_lower_third",
+      "fade_seconds": 0.2,
+      "safe_margin_fraction": 0.025,
+      "avoid_critical_controls": true
+    }
+  },
+  "audio": {
+    "authority": "owner_supplied_exact_narration",
+    "preferred_voice_label": "Clipchamp English (United States) — Ava Multilingual",
+    "use_actual_supplied_audio": true,
+    "preserve_words_order_and_rate": true,
+    "duration_policy": "measured_audio_plus_necessary_visual_context",
+    "paid_operations_max": 0,
+    "local_tts_requires_owner_acceptance": true,
+    "preserve_original_bookend_audio": true
+  },
+  "editorial": {
+    "preserve_original_bookends": true,
+    "preserve_essential_actions": true,
+    "preserve_cursor_and_navigation": true,
+    "prioritize_continuous_source": true,
+    "remove_only_irrelevant_or_redundant_footage": true,
+    "verify_each_cut_boundary": true,
+    "verify_each_chapter_boundary": true,
+    "verify_sentence_action_alignment": true,
+    "prefer_natural_speed": true,
+    "prefer_continuous_motion_over_holds": true,
+    "hold_only_for_explanation_or_readability": true,
+    "chapter_title_after_relevant_screen_arrival": true,
+    "allow_duration_extension": true,
+    "viewing_time_guidance_seconds": {
+      "simple_action": [
+        0.5,
+        1
+      ],
+      "menu_choice": [
+        1,
+        2
+      ],
+      "screen_arrival": [
+        1,
+        2
+      ],
+      "important_result": [
+        3,
+        5
+      ],
+      "complex_detail": [
+        3,
+        5
+      ],
+      "chapter_transition": [
+        2,
+        3
+      ]
+    },
+    "viewing_time_guidance_is_advisory": true
+  },
+  "review": {
+    "require_original_source_comparison": true,
+    "require_motion_review": true,
+    "require_audio_review": true,
+    "require_all_cuts_and_chapters_reviewed": true,
+    "require_script_coverage": true,
+    "technical_pass_is_not_editorial_pass": true,
+    "never_bypass_independent_approvals": true
+  }
+}

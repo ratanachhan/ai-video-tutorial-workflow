@@ -508,3 +508,7 @@ those dimensions in the P6 preview, render it, and get independent approval agai
 Exit 0 means success, 1 means failure, and 2 means a missing decision or blocked stage.
 For browser-worker delivery, create and independently restore each release Git bundle,
 publish only source changes, and download project checkpoints before the worker expires.
+
+## Natural-screen editorial workflow
+
+For SKYVVA software walkthroughs, the default browser-worker editorial policy is [Natural-screen editorial production standard](docs/natural-screen-editorial.md), with a reusable agent preset in `config/editorial-presets/natural-screen.json`. It prioritizes the exact owner narration, original full-screen recording, bottom-left numbered topics, no subtitles or artificial effects, interaction continuity and adaptive viewer reading time. The preset is operating guidance, not a directly executable stage configuration; use only supported stage contracts and independently review exact output. See the guide for motion-based cut/chapter review and private editorial evidence.
