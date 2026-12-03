@@ -508,3 +508,7 @@ those dimensions in the P6 preview, render it, and get independent approval agai
 Exit 0 means success, 1 means failure, and 2 means a missing decision or blocked stage.
 For browser-worker delivery, create and independently restore each release Git bundle,
 publish only source changes, and download project checkpoints before the worker expires.
+
+## Editorial continuity review
+
+Use the [editorial continuity planner](docs/editorial-continuity.md) to preserve recorded interactions, pace important results, and align chapter titles for an unsigned preview.
