@@ -10,6 +10,10 @@ For a new session, reconnect or clone the authorized repository if necessary, in
 
 Private project state is authoritative, not chat memory. Use the existing project directory when available; otherwise restore the latest owner-selected complete portable ZIP. Do not initialize a replacement for an existing project. If there are several candidates, show their IDs and titles and ask which to use. Never assume a Library link is accessible or a temporary path is durable.
 
+## Default editorial policy
+
+Load [the natural-screen editorial standard](natural-screen-editorial.md) and `config/editorial-presets/natural-screen.json`. Apply automatically to SKYVVA software tutorials unless the owner overrides it. Treat the preset as worker guidance; use only supported validated stage inputs. Prioritize full interaction context, measured narration, continuous original movement and comfortable chapter transitions. For pacing revisions compare original and current preview motion around every changed cut; keep the private review ledger and stop at affected independent gates.
+
 ## Short commands
 
 | Owner says | Worker behavior |
@@ -19,6 +23,7 @@ Private project state is authoritative, not chat memory. Use the existing projec
 | Show status | Run status and report next action, no unnecessary rendering. |
 | Review narration | Show the current script review, cue timestamps, evidence and unresolved questions. |
 | Revise cue 5 | Record the targeted V2 revision, replace the affected draft and revalidate; obtain fresh independent approval. |
+| Improve pacing / fix chapter transitions | Review original vs current motion; restore lost context and revise affected V5/V6 inputs according to the natural-screen policy. |
 | Improve zoom / branding | Prepare a V6 editing revision; preserve unaffected narration and audio. |
 | Render preview | Continue only through valid prerequisites to V7; stop at V8 for human review. |
 | Approve narration / preview | Treat this as review intent; prepare the existing challenge and request an external signature, never fabricate it. |
