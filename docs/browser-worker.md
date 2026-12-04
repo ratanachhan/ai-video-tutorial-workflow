@@ -14,11 +14,13 @@ Private project state is authoritative, not chat memory. Use the existing projec
 
 Load [the natural-screen editorial standard](natural-screen-editorial.md) and `config/editorial-presets/natural-screen.json`. Apply automatically to SKYVVA software tutorials unless the owner overrides it. Treat the preset as worker guidance; use only supported validated stage inputs. Prioritize full interaction context, measured narration, continuous original movement and comfortable chapter transitions. For pacing revisions compare original and current preview motion around every changed cut; keep the private review ledger and stop at affected independent gates.
 
+For a new tutorial, follow the standard's **Accepted cutting workflow: reusable step-by-step procedure (preset v2)**. Use actual spoken chapter onset and wording, trim only redundant silence together with video, review changes in short audiovisual samples and preserve accepted ranges. Optional owner-supplied background music uses a consistent quiet reference-style mix; verify runtime capability, authorization and review binding before mixing. Never assume the old project music is available or licensed for a new use.
+
 ## Short commands
 
 | Owner says | Worker behavior |
 | --- | --- |
-| Create a tutorial from this recording | Initialize a new production project with the supplied source and brief; continue to the first gate. |
+| Create a tutorial from this recording / Follow our saved cutting workflow | Initialize a new project with the supplied source, script and audio; apply the natural-screen preset v2 step by step and continue to the first gate. |
 | Continue / Next / Resume | Inspect current status and pending decisions; run eligible stages, stopping at the next genuine gate or blocker. |
 | Show status | Run status and report next action, no unnecessary rendering. |
 | Review narration | Show the current script review, cue timestamps, evidence and unresolved questions. |

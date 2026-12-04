@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "id": "natural-screen",
   "scope": "worker_editorial_policy",
   "video": {
@@ -21,7 +21,12 @@
       "style": "compact_lower_third",
       "fade_seconds": 0.2,
       "safe_margin_fraction": 0.025,
-      "avoid_critical_controls": true
+      "avoid_critical_controls": true,
+      "timing": "actual_spoken_chapter_onset",
+      "wording": "match_spoken_chapter_label",
+      "readable_tail_seconds": 1,
+      "fade_out_seconds": 0.2,
+      "never_guess_speech_timestamps": true
     }
   },
   "audio": {
@@ -32,7 +37,20 @@
     "duration_policy": "measured_audio_plus_necessary_visual_context",
     "paid_operations_max": 0,
     "local_tts_requires_owner_acceptance": true,
-    "preserve_original_bookend_audio": true
+    "preserve_original_bookend_audio": true,
+    "background_music": {
+      "mode": "owner_supplied_optional",
+      "authorization_required": true,
+      "reference_style": "consistent_low_level_under_narration",
+      "initial_gain_db": -16.5,
+      "automatic_ducking": false,
+      "fade_in_seconds": 0.6,
+      "fade_out_seconds": 1.5,
+      "loop_seam": "smooth_crossfade",
+      "preserve_narration_rate_and_words": true,
+      "verify_no_clipping_and_speech_intelligibility": true,
+      "bookend_mix_requires_explicit_approval": true
+    }
   },
   "editorial": {
     "preserve_original_bookends": true,
@@ -46,7 +64,6 @@
     "prefer_natural_speed": true,
     "prefer_continuous_motion_over_holds": true,
     "hold_only_for_explanation_or_readability": true,
-    "chapter_title_after_relevant_screen_arrival": true,
     "allow_duration_extension": true,
     "viewing_time_guidance_seconds": {
       "simple_action": [
@@ -74,7 +91,24 @@
         3
       ]
     },
-    "viewing_time_guidance_is_advisory": true
+    "viewing_time_guidance_is_advisory": true,
+    "coordinate_chapter_audio_and_screen": true,
+    "verify_phrase_action_alignment": true,
+    "result_visible_before_explanation": true,
+    "trim_redundant_silence_jointly_with_video": true,
+    "spoken_pause_guidance_seconds": {
+      "between_sentences": [
+        0.3,
+        0.8
+      ],
+      "between_topics": [
+        0.8,
+        1.5
+      ]
+    },
+    "preserve_necessary_viewing_time": true,
+    "lock_unrelated_revision_ranges": true,
+    "review_short_av_samples_before_full_rerender": true
   },
   "review": {
     "require_original_source_comparison": true,
@@ -83,6 +117,11 @@
     "require_all_cuts_and_chapters_reviewed": true,
     "require_script_coverage": true,
     "technical_pass_is_not_editorial_pass": true,
-    "never_bypass_independent_approvals": true
+    "never_bypass_independent_approvals": true,
+    "require_measured_or_human_verified_speech_anchors": true,
+    "require_title_onset_and_wording_review": true,
+    "require_flash_and_cut_continuity_review": true,
+    "require_revision_scope_comparison": true,
+    "require_music_mix_review_when_used": true
   }
 }

@@ -84,3 +84,7 @@ Follow [the browser-worker operating guide](../../../docs/browser-worker.md) fro
 ## Natural-screen editorial standard (daily production)
 
 For SKYVVA tutorials, read `docs/natural-screen-editorial.md` and `config/editorial-presets/natural-screen.json` at activation. Follow exact owner narration, original full-screen capture, bottom-left numbered chapters, no captions or artificial camera/annotation effects, and interaction-driven continuity with selective reading pauses. Review every cut and topic boundary using original and output motion, not just sampled stills. Do not force a target duration. Check current runtime support and preserve exact independent approval bindings. Record the private editorial review ledger and stop for unresolved evidence, unsupported features or genuine approvals. This later-stage guidance does not modify the P2 semantic prompt bytes.
+
+## Accepted cutting procedure (preset v2)
+
+Use the step-by-step accepted cutting workflow in `docs/natural-screen-editorial.md` for new SKYVVA recordings. Align actual spoken phrases and numbered titles, preserve complete interactions, jointly trim redundant silence and footage, review motion and speech before full rerenders, and keep revisions confined to authorized ranges. Optional owner-authorized music uses consistent low-level mixing with verified intelligibility and no clipping; preserve original bookends and approval bindings. Do not treat this operating policy as a native runtime contract or infer final-video acceptance from acceptance of the editing approach.
