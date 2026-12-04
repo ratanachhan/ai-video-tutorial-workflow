@@ -512,3 +512,5 @@ publish only source changes, and download project checkpoints before the worker 
 ## Natural-screen editorial workflow
 
 For SKYVVA software walkthroughs, the default browser-worker editorial policy is [Natural-screen editorial production standard](docs/natural-screen-editorial.md), with a reusable agent preset in `config/editorial-presets/natural-screen.json`. It prioritizes the exact owner narration, original full-screen recording, bottom-left numbered topics, no subtitles or artificial effects, interaction continuity and adaptive viewer reading time. The preset is operating guidance, not a directly executable stage configuration; use only supported stage contracts and independently review exact output. See the guide for motion-based cut/chapter review and private editorial evidence.
+
+Use the [editorial continuity planner](docs/editorial-continuity.md) to preserve recorded interactions, pace important results, and align chapter titles for an unsigned preview.
